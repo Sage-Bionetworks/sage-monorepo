@@ -4787,6 +4787,7 @@
 <li><code>gradle/wrapper/gradle-wrapper.properties</code> updated (distributionUrl points to <code>gradle-9.1.0-bin.zip</code>)</li>
 <li><code>gradlew</code> / <code>gradlew.bat</code> updated (commit them)</li>
 <li>Do not manually edit wrapper JAR/scripts; regenerate if unexpected</li>
+<li>If <code>gradle/wrapper/gradle-wrapper.jar</code> changed, commit it too. The <strong>Validate Gradle wrapper</strong> CI check fails unless the JAR matches an official Gradle release.</li>
 </ul>
 </li>
 <li>
@@ -4833,7 +4834,7 @@ git<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </sp
 </ol>
 <h4 id="postupgrade-validation">Post‑Upgrade Validation<a class="headerlink" href="#postupgrade-validation" title="Permanent link">&para;</a></h4>
 <ul class="task-list">
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox"/><span class="task-list-indicator"></span></label> CI pipelines green</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox"/><span class="task-list-indicator"></span></label> CI pipelines green, including the <strong>Validate Gradle wrapper</strong> check</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox"/><span class="task-list-indicator"></span></label> No new flaky tests introduced</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox"/><span class="task-list-indicator"></span></label> (If using scans) No major regression in configuration time</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox"/><span class="task-list-indicator"></span></label> Team notified to clear local caches only if necessary</li>
@@ -4851,6 +4852,7 @@ git<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </sp
 <div class="admonition tip">
 <p class="admonition-title">Wrapper Integrity</p>
 <p>Always regenerate rather than manually editing wrapper files to ensure checksum authenticity.</p>
+<p>The wrapper JAR is a committed binary that every Gradle job runs, and reviewers cannot read its diff. The <a href="https://github.com/Sage-Bionetworks/sage-monorepo/blob/main/.github/workflows/validate-gradle-wrapper.yml">Validate Gradle wrapper</a> workflow runs on every PR and push to <code>main</code>. It uses Gradle's <a href="https://github.com/gradle/actions/tree/main/wrapper-validation"><code>wrapper-validation</code></a> action to check every <code>gradle-wrapper.jar</code> against Gradle's published checksums. Checks that Gradle runs itself, such as a distribution checksum or dependency verification, run inside the wrapper, so they cannot detect a tampered wrapper JAR.</p>
 </div>
 <h3 id="updating-java-placeholder">Updating Java (Placeholder)<a class="headerlink" href="#updating-java-placeholder" title="Permanent link">&para;</a></h3>
 <!-- To be documented in a future PR: JDK toolchain strategy, supported majors, upgrade cadence, testing matrix, rollback guidance. -->
