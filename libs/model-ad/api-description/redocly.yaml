@@ -14,8 +14,10 @@
 apis:
   # Model-AD API
   model-ad-public:
-    root: ./openapi/openapi.yaml
+    root: ./src/api.openapi.yaml
     decorators:
+      remove-x-internal:
+        internalFlagProperty: 'x-sage-internal'
       info-override:
         version: 1.0.0
         title: Model-AD API
@@ -29,20 +31,6 @@ apis:
           url: https://modeladexplorer.org/opengraph/opengraph.png?v=1.0.0
           altText: Model-AD Explorer
 
-  # Primary API
-  api-public:
-    root: ./src/api.openapi.yaml
-    decorators:
-      remove-x-internal:
-        internalFlagProperty: 'x-sage-internal'
+  # Service API (consumed by server stub generation)
   api-service:
     root: ./src/api.openapi.yaml
-
-  # API for modernized and next generation features
-  api-next-public:
-    root: ./src/api-next.openapi.yaml
-    decorators:
-      remove-x-internal:
-        internalFlagProperty: 'x-sage-internal'
-  api-next-service:
-    root: ./src/api-next.openapi.yaml

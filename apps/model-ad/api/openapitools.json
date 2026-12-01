@@ -6,7 +6,7 @@
     "generators": {
       "model-ad-api": {
         "generatorName": "spring",
-        "inputSpec": "#{cwd}/../../../libs/model-ad/api-description/openapi/api-next-service.openapi.yaml",
+        "inputSpec": "#{cwd}/../../../libs/model-ad/api-description/openapi/api-service.openapi.yaml",
         "output": "#{cwd}",
         "additionalProperties": {
           "apiPackage": "org.sagebionetworks.model.ad.api.api",
