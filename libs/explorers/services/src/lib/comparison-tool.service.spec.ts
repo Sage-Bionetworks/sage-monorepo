@@ -35,7 +35,9 @@ import {
   PinAllFetch,
   PINNED_FETCH_ERROR_MESSAGE,
   RESERVED_FILTER_KEY_MESSAGE,
+  SELECTED_ROW_FETCH_ERROR_MESSAGE,
   SELECTED_ROW_NOT_FOUND_MESSAGE,
+  SelectedRowFetch,
   SelectedRowLookup,
   UNMATCHED_KEEP_STATE_LINK_CATEGORIES_MESSAGE,
   UNMATCHED_URL_CATEGORIES_MESSAGE,
@@ -144,6 +146,7 @@ describe('ComparisonToolService', () => {
       selection?: string[];
       initialParams?: ComparisonToolUrlParams;
       pinAllFetch?: PinAllFetch<Row>;
+      selectedRowFetch?: SelectedRowFetch<Row>;
     } = {},
   ) => {
     paramsSubject = new BehaviorSubject<ComparisonToolUrlParams>(options.initialParams ?? {});
@@ -152,6 +155,7 @@ describe('ComparisonToolService', () => {
       config$: of(configs),
       queryParams$: paramsSubject.asObservable(),
       pinAllFetch: options.pinAllFetch ?? noMatchingRows,
+      selectedRowFetch: options.selectedRowFetch,
       initialSelection: options.selection,
     });
   };
@@ -2667,6 +2671,96 @@ describe('ComparisonToolService', () => {
 
           expect(service.selectedRowId()).toBe('row-3');
         }));
+
+        describe('fetched by id', () => {
+          const connectWithFetch = (
+            initialParams: ComparisonToolUrlParams,
+            selectedRowFetch: SelectedRowFetch<Row>,
+          ) => {
+            injectService();
+            enableRowSelection();
+            connectService(mockComparisonToolDataConfig, { initialParams, selectedRowFetch });
+          };
+
+          it("should show the fetched row when the URL's row is on another page", fakeAsync(() => {
+            const loggerErrorSpy = jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+            connectWithFetch({ selectedRowId: 'row-30' }, () => of(row('row-30')));
+
+            showResults(['row-1', 'row-2']);
+
+            expect(service.selectedRowId()).toBe('row-30');
+            expect(service.selectedRow()).toEqual(row('row-30'));
+            expect(loggerErrorSpy).not.toHaveBeenCalledWith(
+              SELECTED_ROW_NOT_FOUND_MESSAGE,
+              expect.anything(),
+            );
+          }));
+
+          it('should select the first result when the fetch finds no row', fakeAsync(() => {
+            connectWithFetch({ selectedRowId: 'row-30' }, () => of(undefined));
+
+            showResults(['row-1', 'row-2']);
+
+            expect(service.selectedRowId()).toBe('row-1');
+          }));
+
+          it('should warn and select the first result when the fetch fails', fakeAsync(() => {
+            const loggerWarnSpy = jest.spyOn(SourceLogger.prototype, 'warn').mockImplementation();
+            connectWithFetch({ selectedRowId: 'not~a~row' }, failedRequest);
+
+            showResults(['row-1', 'row-2']);
+
+            expect(service.selectedRowId()).toBe('row-1');
+            expect(loggerWarnSpy).toHaveBeenCalledWith(
+              formatHttpErrorReportMessage(SELECTED_ROW_FETCH_ERROR_MESSAGE, requestError),
+              expect.anything(),
+              requestError,
+            );
+          }));
+
+          it('should leave the row out of the results request until the fetch answers', fakeAsync(() => {
+            const fetchedRow$ = new Subject<Row | undefined>();
+            connectWithFetch({ selectedRowId: 'row-30' }, () => fetchedRow$);
+
+            expect(service.selectedRowIdForUnpinnedFetch()).toBeNull();
+
+            fetchedRow$.next(row('row-30'));
+
+            expect(service.selectedRowIdForUnpinnedFetch()).toBe('row-30');
+          }));
+
+          it('should not report the row missing while the fetch is pending', fakeAsync(() => {
+            const loggerErrorSpy = jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+            connectWithFetch({ selectedRowId: 'row-30' }, () => new Subject<Row | undefined>());
+
+            showResults(['row-1', 'row-2']);
+
+            expect(loggerErrorSpy).not.toHaveBeenCalledWith(
+              SELECTED_ROW_NOT_FOUND_MESSAGE,
+              expect.anything(),
+            );
+          }));
+
+          it('should not fetch a row the URL also pins', fakeAsync(() => {
+            const selectedRowFetch = jest.fn(() => of(row('row-2')));
+            connectWithFetch({ pinnedItems: ['row-2'], selectedRowId: 'row-2' }, selectedRowFetch);
+
+            expect(selectedRowFetch).not.toHaveBeenCalled();
+            expect(service.selectedRowId()).toBe('row-2');
+          }));
+
+          it('should ignore an answer about a row that is no longer selected', fakeAsync(() => {
+            const fetchedRow$ = new Subject<Row | undefined>();
+            connectWithFetch({ selectedRowId: 'row-30' }, () => fetchedRow$);
+            showResults(['row-1', 'row-2']);
+            service.selectRow('row-2');
+
+            fetchedRow$.next(undefined);
+            tick();
+
+            expect(service.selectedRowId()).toBe('row-2');
+          }));
+        });
 
         it('should ignore selected when row selection is off', fakeAsync(() => {
           injectService();
