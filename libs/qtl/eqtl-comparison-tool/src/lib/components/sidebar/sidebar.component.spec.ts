@@ -18,7 +18,7 @@ import { MessageService } from 'primeng/api';
 import { NEVER, Observable, of, Subject, throwError } from 'rxjs';
 import { EqtlComparisonToolService } from '../../services/eqtl-comparison-tool.service';
 import { IMPACT_BOXPLOT_TITLE_PREFIX } from '../impact/boxplot/impact-boxplot.constants';
-import { IMPACT_DETAIL_FIELDS } from '../impact/details/impact-details.component';
+import { IMPACT_DETAIL_FIELDS, ImpactDetails } from '../impact/details/impact-details.component';
 import { IMPACT_FOREST_PLOT_TITLE } from '../impact/forest-plot/impact-forest-plot.constants';
 import { impactPlotLoadingLabel } from '../impact/impact-plot-loading';
 import { LEGEND_CELL_CLASSES_TITLE } from '../legend/legend.constants';
@@ -47,6 +47,8 @@ const microgliaEqtl: Eqtl = {
   cell_subclass: 'Microglia and Perivascular Macrophage',
   cell_subclass_short: 'MicroPVM',
 };
+
+type ImpactDetailKey = keyof ImpactDetails;
 
 const astrocyteSubclass = resolveCellSubclass('astro');
 const microgliaSubclass = resolveCellSubclass('micropvm');
@@ -126,9 +128,11 @@ function getChicletTexts(): string[] {
     .map((chiclet) => chiclet.textContent?.replace(/\s+/g, ' ').trim() ?? '');
 }
 
-function getImpactDetail(label: string): string | undefined {
+function getImpactDetail(key: ImpactDetailKey): string | undefined {
+  const field = IMPACT_DETAIL_FIELDS.find((detailField) => detailField.key === key);
+  if (!field) throw new Error(`No impact detail field for ${key}`);
   const impactPanel = screen.getByRole('tabpanel');
-  return within(impactPanel).getByText(label).nextElementSibling?.textContent?.trim();
+  return within(impactPanel).getByText(field.label).nextElementSibling?.textContent?.trim();
 }
 
 describe('SidebarComponent', () => {
@@ -144,28 +148,30 @@ describe('SidebarComponent', () => {
     ]);
   });
 
-  it("shows the selected row's Beta, P-Value, locations and cell class in the Impact tab", async () => {
+  it("shows the selected row's Beta, association p-value, locations and cell class in the Impact tab", async () => {
     await setup();
     expect(screen.getAllByRole('term')).toHaveLength(IMPACT_DETAIL_FIELDS.length);
-    expect(getImpactDetail('Beta')).toBe(String(eqtlMock.beta));
-    expect(getImpactDetail('P-Value')).toBe(eqtlMock.adj_p_val);
-    expect(getImpactDetail('Variant Loc.')).toBe(formatGenomicLocation(eqtlMock.variant_location));
-    expect(getImpactDetail('Gene Loc.')).toBe(formatGenomicLocation(eqtlMock.gene_location));
-    expect(getImpactDetail('Cell Class')).toBe(astrocyteSubclass.cellClass.name);
+    expect(getImpactDetail('beta')).toBe(String(eqtlMock.beta));
+    expect(getImpactDetail('pValue')).toBe(eqtlMock.adj_p_val);
+    expect(getImpactDetail('variantLocation')).toBe(
+      formatGenomicLocation(eqtlMock.variant_location),
+    );
+    expect(getImpactDetail('geneLocation')).toBe(formatGenomicLocation(eqtlMock.gene_location));
+    expect(getImpactDetail('cellClass')).toBe(astrocyteSubclass.cellClass.name);
   });
 
   it('updates the sidebar when another row is selected', async () => {
     const { selectRow } = await setup({ rows: [eqtlMock, microgliaEqtl] });
     await selectRow(microgliaEqtl.composite_id);
     expect(getChicletTexts()).toContain(`cell subclass: ${microgliaSubclass.name}`);
-    expect(getImpactDetail('Beta')).toBe(String(microgliaEqtl.beta));
+    expect(getImpactDetail('beta')).toBe(String(microgliaEqtl.beta));
   });
 
   it('keeps showing the selected row after it leaves the rows on screen', async () => {
     const { loadRows } = await setup();
     await loadRows([microgliaEqtl]);
     expect(getChicletTexts()).toContain(`variant: ${eqtlMock.variant}`);
-    expect(getImpactDetail('Beta')).toBe(String(eqtlMock.beta));
+    expect(getImpactDetail('beta')).toBe(String(eqtlMock.beta));
   });
 
   it('shows the no-data message without reporting an error when no row is selected', async () => {
