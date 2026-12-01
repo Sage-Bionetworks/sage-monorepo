@@ -55,6 +55,11 @@ export function deserializeComparisonToolUrlParams(
     });
   }
 
+  const [selectedRowId] = parseCommaSeparatedQueryParam(params['selected']);
+  if (selectedRowId) {
+    result.selectedRowId = selectedRowId;
+  }
+
   const filterSelections = deserializeFilterSelections(params);
   if (Object.keys(filterSelections).length > 0) {
     result.filterSelections = filterSelections;
@@ -78,6 +83,7 @@ export function serializeComparisonToolUrlParams(
   serializeArrayParam(params, 'pinned', state.pinnedItems);
   serializeArrayParam(params, 'sortFields', state.sortFields);
   serializeNumberArrayParam(params, 'sortOrders', state.sortOrders);
+  serializeStringParam(params, 'selected', state.selectedRowId);
   serializeFilterSelections(params, state.filterSelections, currentQueryParams);
 
   return params;
@@ -90,6 +96,14 @@ function serializeArrayParam(
 ): void {
   if (value && value.length > 0) {
     params[key] = stringifyCommaSeparatedQueryParam(value);
+  } else if (value !== undefined) {
+    params[key] = null;
+  }
+}
+
+function serializeStringParam(params: Params, key: string, value: string | null | undefined): void {
+  if (value) {
+    params[key] = stringifyCommaSeparatedQueryParam([value]);
   } else if (value !== undefined) {
     params[key] = null;
   }

@@ -77,7 +77,8 @@ export class ComparisonToolUrlService {
       isEqual(current.categories ?? [], next.categories ?? []) &&
       isEqual(current.sortFields ?? [], next.sortFields ?? []) &&
       isEqual(current.sortOrders ?? [], next.sortOrders ?? []) &&
-      isEqual(current.filterSelections ?? {}, next.filterSelections ?? {})
+      isEqual(current.filterSelections ?? {}, next.filterSelections ?? {}) &&
+      (current.selectedRowId ?? null) === (next.selectedRowId ?? null)
     );
   }
 
