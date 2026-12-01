@@ -1,7 +1,7 @@
 {
-  "name": "model-ad-api-next",
+  "name": "model-ad-api",
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
-  "sourceRoot": "apps/model-ad/api-next/src",
+  "sourceRoot": "apps/model-ad/api/src",
   "projectType": "application",
   "targets": {
     "create-config": {

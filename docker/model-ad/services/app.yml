@@ -13,7 +13,7 @@ services:
       model-ad-data:
         condition: service_completed_successfully
       model-ad-api:
-        condition: service_healthy
+        condition: service_started
     deploy:
       resources:
         limits:

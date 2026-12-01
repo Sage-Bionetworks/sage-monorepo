@@ -1,5 +1,5 @@
 server:
-  port: 3334
+  port: 3333
   forward-headers-strategy: native
   # Comparison tool requests carry one `items` parameter per row, so URLs run to several
   # kilobytes. Kept high so Tomcat never decides how long a URL may be; the upstream proxy or
@@ -9,7 +9,7 @@ server:
 
 spring:
   application:
-    name: model-ad-api-next
+    name: model-ad-api
   data:
     mongodb:
       host: model-ad-mongo

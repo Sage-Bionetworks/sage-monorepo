@@ -4,7 +4,7 @@
   "generator-cli": {
     "version": "7.14.0",
     "generators": {
-      "model-ad-api-next": {
+      "model-ad-api": {
         "generatorName": "spring",
         "inputSpec": "#{cwd}/../../../libs/model-ad/api-description/openapi/api-next-service.openapi.yaml",
         "output": "#{cwd}",

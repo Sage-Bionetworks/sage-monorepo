@@ -1,7 +1,7 @@
 ---
 paths:
   - 'apps/agora/api-next/**/*.java'
-  - 'apps/model-ad/api-next/**/*.java'
+  - 'apps/model-ad/api/**/*.java'
   - 'apps/qtl/api/**/*.java'
   - 'libs/explorers/api-helper/**'
   - 'libs/agora/api-description/**'
