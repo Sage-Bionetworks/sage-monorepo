@@ -4,6 +4,7 @@ import {
   effect,
   inject,
   Injectable,
+  linkedSignal,
   signal,
   Signal,
   untracked,
@@ -70,6 +71,8 @@ export const UNPINNED_FETCH_ERROR_MESSAGE = 'Error fetching unpinned rows';
 export const PINNED_FETCH_ERROR_MESSAGE = 'Error fetching pinned rows';
 
 export const PIN_ALL_ERROR_MESSAGE = 'Error pinning all matching rows';
+
+export const SELECTED_ROW_NOT_FOUND_MESSAGE = 'Selected row not found in the loaded rows';
 
 export const ComparisonToolSentryTagEnum = {
   Page: 'comparison_tool.page',
@@ -246,6 +249,25 @@ export class ComparisonToolService<T> {
   private readonly pendingPinnedFetchesSignal = signal(0);
   private readonly selectedRowIdSignal = signal<string | null>(null);
   private readonly hoveredRowIdSignal = signal<string | null>(null);
+  // Keeps the last matching row while the selection stays put, since a sort or page change can move
+  // the selected row off the rows on screen without deselecting it.
+  private readonly selectedRowSignal = linkedSignal<
+    { selectedRowId: string | null; rows: T[] },
+    T | undefined
+  >({
+    source: () => ({
+      selectedRowId: this.selectedRowIdSignal(),
+      rows: [...this.pinnedDataSignal(), ...this.unpinnedDataSignal()],
+    }),
+    computation: ({ selectedRowId, rows }, previous) => {
+      if (selectedRowId === null) return undefined;
+      const isSelected = (row: T) => this.rowId(row) === selectedRowId;
+      return (
+        rows.find(isSelected) ??
+        (previous?.value && isSelected(previous.value) ? previous.value : undefined)
+      );
+    },
+  });
   private readonly isPinningAllSignal = signal(false);
   private readonly pinnedFetchFailedSignal = signal(false);
   private readonly unpinnedFetchFailedSignal = signal(false);
@@ -294,6 +316,9 @@ export class ComparisonToolService<T> {
   readonly heatmapDetailsPanelData = this.heatmapDetailsPanelDataSignal.asReadonly();
   readonly isFilterPanelOpen = this.isFilterPanelOpenSignal.asReadonly();
   readonly selectedRowId = this.selectedRowIdSignal.asReadonly();
+  // The selected row, pinned or unpinned. Undefined when nothing is selected, or when the selected
+  // row was never among the loaded rows.
+  readonly selectedRow = this.selectedRowSignal.asReadonly();
   readonly hoveredRowId = this.hoveredRowIdSignal.asReadonly();
   readonly isPinningAll = this.isPinningAllSignal.asReadonly();
   // Set when the latest pinned fetch failed, until a pinned fetch succeeds or the pins are rewritten.
@@ -586,6 +611,12 @@ export class ComparisonToolService<T> {
       if (!this.viewConfig().rowSelectionEnabled) return;
       if (this.selectedRowIdSignal() !== null) return;
       this.autoSelectFirstRow();
+    });
+
+    effect(() => {
+      const selectedRowId = this.selectedRowIdSignal();
+      if (selectedRowId === null || this.selectedRowSignal()) return;
+      this.logger.error(SELECTED_ROW_NOT_FOUND_MESSAGE, { data: { selectedRowId } });
     });
 
     // Close the filter panel when the current config has no filters to avoid showing an empty panel.

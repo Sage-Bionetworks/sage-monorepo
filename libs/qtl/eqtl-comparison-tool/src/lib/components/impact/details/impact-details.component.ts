@@ -12,7 +12,7 @@ export interface ImpactDetails {
 
 export const IMPACT_DETAIL_FIELDS = [
   { key: 'beta', label: 'Beta' },
-  { key: 'pValue', label: 'P-Value' },
+  { key: 'pValue', label: 'Assoc. P-Value' },
   { key: 'variantLocation', label: 'Variant Loc.' },
   { key: 'geneLocation', label: 'Gene Loc.' },
   { key: 'cellClass', label: 'Cell Class' },
