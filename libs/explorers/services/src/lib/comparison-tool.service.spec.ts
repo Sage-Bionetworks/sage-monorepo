@@ -35,6 +35,7 @@ import {
   PinAllFetch,
   PINNED_FETCH_ERROR_MESSAGE,
   RESERVED_FILTER_KEY_MESSAGE,
+  SELECTED_ROW_NOT_FOUND_MESSAGE,
   UNMATCHED_KEEP_STATE_LINK_CATEGORIES_MESSAGE,
   UNMATCHED_URL_CATEGORIES_MESSAGE,
   UNPINNED_FETCH_ERROR_MESSAGE,
@@ -3426,6 +3427,80 @@ describe('ComparisonToolService', () => {
       connectService();
       service.setHoveredRowId('row-1');
       expect(service.hoveredRowId()).toBeNull();
+    });
+
+    describe('selectedRow', () => {
+      const showUnpinnedRows = (...ids: string[]) => {
+        connectService();
+        service.setViewConfig({ rowSelectionEnabled: true, rowIdDataKey: '_id' });
+        service.fetchUnpinned(of({ data: rows(...ids), totalCount: ids.length }));
+      };
+
+      it('is undefined while nothing is selected', () => {
+        showUnpinnedRows();
+        expect(service.selectedRow()).toBeUndefined();
+      });
+
+      it('is the unpinned row with the selected id', () => {
+        showUnpinnedRows('row-1', 'row-2');
+        service.selectRow('row-2');
+        expect(service.selectedRow()).toEqual(row('row-2'));
+      });
+
+      it('is the pinned row with the selected id', () => {
+        showUnpinnedRows('row-1');
+        service.setPinnedItems(['pinned-1']);
+        service.fetchPinned(of({ data: [row('pinned-1')], totalCount: 1 }));
+        service.selectRow('pinned-1');
+        expect(service.selectedRow()).toEqual(row('pinned-1'));
+      });
+
+      it('stays the selected row after a page change moves it off the rows on screen', () => {
+        showUnpinnedRows('row-1', 'row-2');
+        service.selectRow('row-2');
+        expect(service.selectedRow()).toEqual(row('row-2'));
+        service.fetchUnpinned(
+          of({
+            data: [row('row-3')],
+            totalCount: 3,
+            selectedRowLookup: { rowId: 'row-2', inResults: true },
+          }),
+        );
+        expect(service.selectedRow()).toEqual(row('row-2'));
+      });
+
+      it('is undefined once the selection is cleared', () => {
+        showUnpinnedRows('row-1', 'row-2');
+        service.selectRow('row-2');
+        service.fetchUnpinned(
+          of({ data: [], totalCount: 0, selectedRowLookup: { rowId: 'row-2', inResults: false } }),
+        );
+        expect(service.selectedRowId()).toBeNull();
+        expect(service.selectedRow()).toBeUndefined();
+      });
+
+      it('reports an error when the selected row was never among the loaded rows', () => {
+        const loggerErrorSpy = jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+        const unloadedRowId = 'row-9';
+        showUnpinnedRows('row-1');
+        service.selectRow(unloadedRowId);
+        TestBed.tick();
+        expect(service.selectedRow()).toBeUndefined();
+        expect(loggerErrorSpy).toHaveBeenCalledWith(SELECTED_ROW_NOT_FOUND_MESSAGE, {
+          data: { selectedRowId: unloadedRowId },
+        });
+      });
+
+      it('reports no error when the selected row is loaded', () => {
+        const loggerErrorSpy = jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+        showUnpinnedRows('row-1', 'row-2');
+        service.selectRow('row-2');
+        TestBed.tick();
+        expect(loggerErrorSpy).not.toHaveBeenCalledWith(
+          SELECTED_ROW_NOT_FOUND_MESSAGE,
+          expect.anything(),
+        );
+      });
     });
 
     it('auto-selects first unpinned row when fetches complete and rowSelectionEnabled=true', fakeAsync(() => {

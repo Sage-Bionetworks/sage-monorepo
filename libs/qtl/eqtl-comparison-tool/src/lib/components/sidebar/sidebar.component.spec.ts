@@ -24,7 +24,6 @@ import { impactPlotLoadingLabel } from '../impact/impact-plot-loading';
 import { LEGEND_CELL_CLASSES_TITLE } from '../legend/legend.constants';
 import {
   EQTL_PHENOTYPE_ERROR_MESSAGE,
-  SELECTED_EQTL_NOT_FOUND_MESSAGE,
   SIDEBAR_CHICLET_LIST_ARIA_LABEL,
   SIDEBAR_NO_DATA_MESSAGE,
   SIDEBAR_TABS,
@@ -182,15 +181,11 @@ describe('SidebarComponent', () => {
     expect(loggerError).not.toHaveBeenCalled();
   });
 
-  it('shows the no-data message and reports an error when the selected row was never loaded', async () => {
-    const loggerError = jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
-    const unloadedRowId = microgliaEqtl.composite_id;
+  it('shows the no-data message when the selected row was never loaded', async () => {
+    jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
     const { selectRow } = await setup({ rows: [] });
-    await selectRow(unloadedRowId);
+    await selectRow(microgliaEqtl.composite_id);
     expect(screen.getByRole('tabpanel')).toHaveTextContent(SIDEBAR_NO_DATA_MESSAGE);
-    expect(loggerError).toHaveBeenCalledWith(SELECTED_EQTL_NOT_FOUND_MESSAGE, {
-      data: { selectedRowId: unloadedRowId },
-    });
   });
 
   it("requests the selected row's phenotype data", async () => {

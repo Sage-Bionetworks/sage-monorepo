@@ -1,13 +1,4 @@
-import {
-  Component,
-  computed,
-  effect,
-  ElementRef,
-  inject,
-  linkedSignal,
-  signal,
-  viewChildren,
-} from '@angular/core';
+import { Component, computed, ElementRef, inject, signal, viewChildren } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import {
   HttpErrorReportLevelEnum,
@@ -63,7 +54,6 @@ export const SIDEBAR_CHICLET_LIST_ARIA_LABEL = 'Selected eQTL';
 const UNKNOWN_CELL_CLASS_ID_MESSAGE = 'Unknown cell class ID';
 const UNKNOWN_CELL_SUBCLASS_ID_MESSAGE = 'Unknown cell subclass ID';
 export const EQTL_PHENOTYPE_ERROR_MESSAGE = 'Error loading eQTL phenotype data';
-export const SELECTED_EQTL_NOT_FOUND_MESSAGE = 'Selected eQTL not found in the loaded rows';
 export const SIDEBAR_NO_DATA_MESSAGE = 'No data available';
 
 interface SelectedEqtlView {
@@ -117,28 +107,7 @@ export class SidebarComponent {
   protected readonly chicletListAriaLabel = SIDEBAR_CHICLET_LIST_ARIA_LABEL;
   protected readonly noDataMessage = SIDEBAR_NO_DATA_MESSAGE;
 
-  // Keeps the last matching row, since the selection survives a sort or page change that moves its
-  // row off the rows on screen.
-  private readonly selectedEqtl = linkedSignal<
-    { selectedRowId: string | null; rows: Eqtl[] },
-    Eqtl | undefined
-  >({
-    source: () => ({
-      selectedRowId: this.comparisonToolService.selectedRowId(),
-      rows: [
-        ...this.comparisonToolService.pinnedData(),
-        ...this.comparisonToolService.unpinnedData(),
-      ],
-    }),
-    computation: ({ selectedRowId, rows }, previous) => {
-      if (selectedRowId === null) return undefined;
-      const isSelected = (row: Eqtl) => this.comparisonToolService.rowId(row) === selectedRowId;
-      return (
-        rows.find(isSelected) ??
-        (previous?.value && isSelected(previous.value) ? previous.value : undefined)
-      );
-    },
-  });
+  private readonly selectedEqtl = this.comparisonToolService.selectedRow;
 
   protected readonly selectedEqtlView = computed(() => {
     const eqtl = this.selectedEqtl();
@@ -156,12 +125,6 @@ export class SidebarComponent {
       return undefined;
     }
     return loaded.plotData;
-  });
-
-  private readonly reportMissingSelectedEqtl = effect(() => {
-    const selectedRowId = this.comparisonToolService.selectedRowId();
-    if (selectedRowId === null || this.selectedEqtl()) return;
-    this.logger.error(SELECTED_EQTL_NOT_FOUND_MESSAGE, { data: { selectedRowId } });
   });
 
   protected readonly tabs = SIDEBAR_TABS;
