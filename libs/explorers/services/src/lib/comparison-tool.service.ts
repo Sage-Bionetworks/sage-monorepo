@@ -1844,6 +1844,13 @@ export class ComparisonToolService<T> {
       this.hasUnconfirmedUrlPins = true;
     }
 
+    // The unpinned fetch then checks the row through the selected row lookup, so a row the URL names
+    // that is no longer in the results falls back to the first one.
+    const resolvedSelectedRowId = this.resolveSelectedRowIdFromUrl(params.selectedRowId);
+    if (resolvedSelectedRowId !== undefined) {
+      this.selectedRowIdSignal.set(resolvedSelectedRowId);
+    }
+
     if (!options.isFirstLoad) {
       this.updateSyncedStateCache();
     }
@@ -1944,6 +1951,27 @@ export class ComparisonToolService<T> {
     }
 
     return pinnedItems.length > 0 ? Array.from(new Set(pinnedItems)) : [];
+  }
+
+  /**
+   * Resolves the selected row from URL params.
+   * Returns the row id to select, null to clear the selection, or undefined to leave it as it is.
+   *
+   * Logic:
+   * - If the URL's row matches what we last synced, this is a self-triggered change - skip update
+   * - If it differs, this is an external change (user edited URL, link navigation) - select the
+   *   URL's row, or clear the selection when the URL has none, so the first row is selected
+   */
+  private resolveSelectedRowIdFromUrl(
+    urlSelectedRowId: string | null | undefined,
+  ): string | null | undefined {
+    if (!this.viewConfigSignal().rowSelectionEnabled) {
+      return undefined;
+    }
+
+    const selectedRowId = urlSelectedRowId ?? null;
+    const lastSyncedSelectedRowId = this.lastSyncedUrlParamsState?.selectedRowId ?? null;
+    return selectedRowId === lastSyncedSelectedRowId ? undefined : selectedRowId;
   }
 
   private syncStateToUrl(state: ComparisonToolUrlParams): void {

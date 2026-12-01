@@ -2584,6 +2584,101 @@ describe('ComparisonToolService', () => {
           expect(navigationExtras.queryParams).not.toHaveProperty('selected');
         }
       }));
+
+      describe('restored from the URL', () => {
+        const connectWithUrl = (initialParams: ComparisonToolUrlParams) => {
+          injectService();
+          enableRowSelection();
+          connectService(mockComparisonToolDataConfig, { initialParams });
+        };
+
+        it("should select the URL's row on load, without selecting the first row first", fakeAsync(() => {
+          connectWithUrl({ selectedRowId: 'row-2' });
+          expect(service.selectedRowId()).toBe('row-2');
+
+          showResults(['row-1', 'row-2'], { rowId: 'row-2', inResults: true });
+
+          expect(service.selectedRowId()).toBe('row-2');
+        }));
+
+        it("should keep the URL's row selected when it is on another page", fakeAsync(() => {
+          connectWithUrl({ selectedRowId: 'row-30' });
+
+          showResults(['row-1', 'row-2'], { rowId: 'row-30', inResults: true });
+
+          expect(service.selectedRowId()).toBe('row-30');
+        }));
+
+        it("should select the first result when the URL's row is no longer in the results", fakeAsync(() => {
+          connectWithUrl({ selectedRowId: 'row-30' });
+          flushInitialUrlSync();
+
+          showResults(['row-1', 'row-2'], { rowId: 'row-30', inResults: false });
+
+          expect(service.selectedRowId()).toBe('row-1');
+          expect(lastSelectedParam()).toEqual('row-1');
+        }));
+
+        it("should keep the URL's row selected when the URL also pins it", fakeAsync(() => {
+          connectWithUrl({ pinnedItems: ['row-2'], selectedRowId: 'row-2' });
+          service.fetchPinned(of({ data: [{ _id: 'row-2' }], totalCount: 1 }));
+          tick();
+
+          showResults(['row-1']);
+
+          expect(service.selectedRowId()).toBe('row-2');
+        }));
+
+        it('should select the row an external URL change names', fakeAsync(() => {
+          connectWithUrl({});
+          showResults(['row-1', 'row-2', 'row-3']);
+
+          paramsSubject.next({ selectedRowId: 'row-3' });
+          tick();
+
+          expect(service.selectedRowId()).toBe('row-3');
+        }));
+
+        it('should select the first result when an external URL change removes selected', fakeAsync(() => {
+          connectWithUrl({ selectedRowId: 'row-2' });
+          flushInitialUrlSync();
+          showResults(['row-1', 'row-2'], { rowId: 'row-2', inResults: true });
+
+          paramsSubject.next({});
+          tick();
+
+          expect(service.selectedRowId()).toBe('row-1');
+        }));
+
+        it('should not reapply a selection the tool wrote to the URL itself', fakeAsync(() => {
+          connectWithUrl({});
+          flushInitialUrlSync();
+          showResults(['row-1', 'row-2', 'row-3']);
+          service.selectRow('row-2');
+          tick();
+          const writtenUrl = deserializeComparisonToolUrlParams(
+            getLastNavigateCall()?.[1]?.queryParams ?? {},
+          );
+          service.selectRow('row-3');
+
+          // The URL the tool wrote for row-2 arrives after row-3 was clicked
+          paramsSubject.next(writtenUrl);
+          tick();
+
+          expect(service.selectedRowId()).toBe('row-3');
+        }));
+
+        it('should ignore selected when row selection is off', fakeAsync(() => {
+          injectService();
+          connectService(mockComparisonToolDataConfig, {
+            initialParams: { selectedRowId: 'row-2' },
+          });
+
+          showResults(['row-1', 'row-2']);
+
+          expect(service.selectedRowId()).toBeNull();
+        }));
+      });
     });
 
     describe('pinned items sync', () => {
