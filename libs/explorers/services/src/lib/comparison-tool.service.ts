@@ -1960,12 +1960,14 @@ export class ComparisonToolService<T> {
     visiblePinIds: string[];
     multiSortMeta: SortMeta[];
     selectedFilters: Record<string, string[]>;
+    selectedRowId: string | null;
   }): ComparisonToolUrlParams {
     const pinned = options.visiblePinIds;
     const { sortFields, sortOrders } = this.convertSortMetaToArrays(options.multiSortMeta);
     const defaultSort = this.viewConfigSignal().defaultSort;
     const isDefaultSort = defaultSort && isEqual(options.multiSortMeta, defaultSort as SortMeta[]);
     const hasFilters = Object.keys(options.selectedFilters).length > 0;
+    const isRowSelectionEnabled = this.viewConfigSignal().rowSelectionEnabled;
 
     return {
       pinnedItems: pinned.length ? pinned : null,
@@ -1973,6 +1975,7 @@ export class ComparisonToolService<T> {
       sortFields: !isDefaultSort && sortFields.length ? sortFields : null,
       sortOrders: !isDefaultSort && sortOrders.length ? sortOrders : null,
       filterSelections: hasFilters ? options.selectedFilters : null,
+      selectedRowId: isRowSelectionEnabled ? options.selectedRowId : undefined,
     };
   }
 
@@ -1997,6 +2000,7 @@ export class ComparisonToolService<T> {
       visiblePinIds: this.visiblePinIds(),
       multiSortMeta: this.multiSortMeta(),
       selectedFilters: this.selectedFilters(),
+      selectedRowId: this.selectedRowIdSignal(),
     });
     return this.lastConsistentUrlState;
   }

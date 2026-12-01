@@ -36,6 +36,7 @@ import {
   PINNED_FETCH_ERROR_MESSAGE,
   RESERVED_FILTER_KEY_MESSAGE,
   SELECTED_ROW_NOT_FOUND_MESSAGE,
+  SelectedRowLookup,
   UNMATCHED_KEEP_STATE_LINK_CATEGORIES_MESSAGE,
   UNMATCHED_URL_CATEGORIES_MESSAGE,
   UNPINNED_FETCH_ERROR_MESSAGE,
@@ -2519,6 +2520,71 @@ describe('ComparisonToolService', () => {
     };
 
     const getLastNavigateCall = () => (mockRouter.navigate as jest.Mock).mock.calls.at(-1);
+
+    describe('selected row sync', () => {
+      const enableRowSelection = () =>
+        service.setViewConfig({ rowSelectionEnabled: true, rowIdDataKey: '_id' });
+
+      const showResults = (ids: string[], selectedRowLookup?: SelectedRowLookup) => {
+        service.fetchUnpinned(
+          of({ data: ids.map((id) => ({ _id: id })), totalCount: ids.length, selectedRowLookup }),
+        );
+        tick();
+      };
+
+      const lastSelectedParam = () => getLastNavigateCall()?.[1]?.queryParams?.selected;
+
+      it('should write the automatically selected first row to the URL', fakeAsync(() => {
+        connectService();
+        enableRowSelection();
+        flushInitialUrlSync();
+
+        showResults(['row-1', 'row-2']);
+
+        expect(lastSelectedParam()).toEqual('row-1');
+      }));
+
+      it('should write a clicked row to the URL', fakeAsync(() => {
+        connectService();
+        enableRowSelection();
+        flushInitialUrlSync();
+        showResults(['row-1', 'row-2']);
+
+        service.selectRow('row-2');
+        tick();
+
+        expect(lastSelectedParam()).toEqual('row-2');
+      }));
+
+      it('should remove selected from the URL when nothing is selected', fakeAsync(() => {
+        connectService();
+        enableRowSelection();
+        flushInitialUrlSync();
+        showResults(['row-1', 'row-2']);
+        service.selectRow('row-2');
+        tick();
+
+        showResults([], { rowId: 'row-2', inResults: false });
+
+        expect(service.selectedRowId()).toBeNull();
+        expect(lastSelectedParam()).toBeNull();
+      }));
+
+      it('should never write selected when row selection is off', fakeAsync(() => {
+        connectService();
+        flushInitialUrlSync();
+        showResults(['row-1', 'row-2']);
+        service.pinItem(row('row-1'));
+        service.fetchPinned(of({ data: [{ _id: 'row-1' }], totalCount: 1 }));
+        tick();
+
+        const navigateCalls = (mockRouter.navigate as jest.Mock).mock.calls;
+        expect(navigateCalls.length).toBeGreaterThan(0);
+        for (const [, navigationExtras] of navigateCalls) {
+          expect(navigationExtras.queryParams).not.toHaveProperty('selected');
+        }
+      }));
+    });
 
     describe('pinned items sync', () => {
       it('should sync pinned items to URL', fakeAsync(() => {
