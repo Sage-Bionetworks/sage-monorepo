@@ -6,7 +6,7 @@ info:
   license:
     name: Apache 2.0
     url: https://github.com/Sage-Bionetworks/sage-monorepo/blob/main/LICENSE.txt
-  title: Model-AD API Next
+  title: Model-AD API
   version: 1.0.0
   x-logo:
     url: https://modeladexplorer.org/opengraph/opengraph.png?v=1.0.0
@@ -111,8 +111,6 @@ paths:
         - application/problem+json
       x-tags:
         - tag: Data Version
-    x-audience:
-      - public
   /comparison-tools/config:
     get:
       description: Retrieve the Comparison Tool configuration schema for the Model-AD
