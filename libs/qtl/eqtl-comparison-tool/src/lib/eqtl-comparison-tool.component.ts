@@ -95,6 +95,7 @@ export class EqtlComparisonToolComponent implements OnInit, OnDestroy {
             totalElements: response.page.totalElements,
           })),
         ),
+      selectedRowFetch: (query, rowId) => this.fetchSelectedRow(query, rowId),
     });
   }
 
@@ -124,6 +125,21 @@ export class EqtlComparisonToolComponent implements OnInit, OnDestroy {
       cellClass: selectedFilters['cellClass'],
       cellSubclass: selectedFilters['cellSubclass'],
     };
+  }
+
+  // The current filters still apply, so a row that's filtered out isn't found.
+  private fetchSelectedRow(currentQuery: ComparisonToolQuery, rowId: string) {
+    const query: EqtlSearchQuery = {
+      ...this.buildUnpinnedQuery(currentQuery),
+      items: [rowId],
+      itemFilterType: ItemFilterTypeQuery.Include,
+      pageNumber: this.comparisonToolService.FIRST_PAGE_NUMBER,
+      pageSize: 1,
+    };
+
+    this.logger.log('selected row query', { query });
+
+    return this.eqtlService.getEqtls(query).pipe(map((response) => response.eqtls.at(0)));
   }
 
   getUnpinnedData(currentQuery: ComparisonToolQuery) {
