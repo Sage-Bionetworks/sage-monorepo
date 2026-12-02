@@ -197,6 +197,34 @@ describe('Service: ComparisonToolHelper', () => {
       ]);
     });
 
+    it('should add a subfield only a later row has, with an empty cell for the other rows', () => {
+      const csvData = buildCsv([
+        {
+          variant: 'rs1',
+          variant_location: { chr: '1', start: 10, end: 11 },
+          gene_symbol: 'GENE1',
+        },
+        {
+          variant: 'rs2',
+          variant_location: { chr: '2', start: 20, end: 21, strand: '-' },
+          gene_symbol: 'GENE2',
+        },
+      ]);
+
+      expect(csvData).toEqual([
+        [
+          'variant',
+          'variant_location.chr',
+          'variant_location.start',
+          'variant_location.end',
+          'variant_location.strand',
+          'gene_symbol',
+        ],
+        ['rs1', '1', '10', '11', '', 'GENE1'],
+        ['rs2', '2', '20', '21', '-', 'GENE2'],
+      ]);
+    });
+
     it('should keep a text column without objects as one column', () => {
       const csvData = buildCsv([{ variant: 'rs1', variant_location: null, gene_symbol: 'GENE1' }]);
 

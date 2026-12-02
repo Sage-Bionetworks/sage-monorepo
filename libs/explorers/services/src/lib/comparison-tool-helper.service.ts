@@ -257,10 +257,16 @@ export class ComparisonToolHelperService {
   }
 }
 
-// Reads the subfields from the first row that has the object, since a row's value can be null.
+// Reads the subfields from every row, since a row's value can be null or lack a subfield.
 function findObjectSubfields(data: Record<string, unknown>[], dataKey: string): string[] {
-  const firstObject = data.map((item) => item[dataKey]).find(isPlainObject);
-  return firstObject ? Object.keys(firstObject) : [];
+  const subfields = new Set<string>();
+  for (const item of data) {
+    const value = item[dataKey];
+    if (isPlainObject(value)) {
+      Object.keys(value).forEach((subfield) => subfields.add(subfield));
+    }
+  }
+  return [...subfields];
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
