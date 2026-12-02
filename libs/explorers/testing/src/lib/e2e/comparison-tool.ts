@@ -76,6 +76,9 @@ export const getSortFieldsQueryParams = (url: string): string[] =>
 export const getSortOrdersQueryParams = (url: string): number[] =>
   getQueryParamValues(url, 'sortOrders').map((v) => parseInt(v, 10));
 
+export const getSelectedRowQueryParam = (url: string): string | undefined =>
+  getQueryParamValues(url, 'selected').at(0);
+
 export const getFiltersQueryParams = (url: string): Record<string, string[]> => {
   const filters: Record<string, string[]> = {};
   const keys: string[] = Array.from((new URL(url).searchParams as any).keys());
