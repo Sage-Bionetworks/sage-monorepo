@@ -9,6 +9,10 @@ import { HeatmapCircleComponent } from '../heatmap-circle/heatmap-circle.compone
 import { canDrawHeatmapCircle } from '../heatmap-circle/heatmap-circle.utils';
 import { PrimaryIdentifierControlsComponent } from '../primary-identifier-controls/primary-identifier-controls.component';
 
+// Clicks on these elements, or on anything inside them, belong to that control and don't select the row.
+// New clickable content in a row must use one of these elements, or clicking it selects the row.
+const ROW_CONTROL_SELECTOR = 'a, button, input, select, textarea, [role="button"]';
+
 @Component({
   selector: 'explorers-base-table',
   imports: [
@@ -64,7 +68,8 @@ export class BaseTableComponent {
     this.comparisonToolService.showHeatmapDetailsPanel(rowData, cellData, columnKey, event);
   }
 
-  onRowClick(rowId: string): void {
+  onRowClick(rowId: string, event: MouseEvent): void {
+    if (event.target instanceof Element && event.target.closest(ROW_CONTROL_SELECTOR)) return;
     this.comparisonToolService.selectRow(rowId);
   }
 
