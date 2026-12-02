@@ -9,7 +9,8 @@ import { HeatmapCircleComponent } from '../heatmap-circle/heatmap-circle.compone
 import { canDrawHeatmapCircle } from '../heatmap-circle/heatmap-circle.utils';
 import { PrimaryIdentifierControlsComponent } from '../primary-identifier-controls/primary-identifier-controls.component';
 
-// Clicking a row's own controls, like Pin, View Details, links and heat map circles, keeps the selection.
+// Clicks on these elements, or on anything inside them, belong to that control and don't select the row.
+// New clickable content in a row must use one of these elements, or clicking it selects the row.
 const ROW_CONTROL_SELECTOR = 'a, button, input, select, textarea, [role="button"]';
 
 @Component({

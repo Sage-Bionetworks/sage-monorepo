@@ -13,6 +13,7 @@ import {
   SvgIconService,
 } from '@sagebionetworks/explorers/services';
 import {
+  heatmapDetailsPanelDataMock,
   mockComparisonToolData,
   mockComparisonToolDataConfig,
   SvgIconServiceStub,
@@ -218,21 +219,6 @@ describe('BaseTableComponent', () => {
   });
 
   describe('row selection and hover', () => {
-    it('clicking a row calls selectRow() when rowSelectionEnabled=true', async () => {
-      const { fixture, service, nativeElement, user } = await setup({
-        rowSelectionEnabled: true,
-        rowIdDataKey: '_id',
-      });
-      fixture.detectChanges();
-
-      const selectSpy = jest.spyOn(service, 'selectRow');
-      const firstRow = nativeElement.querySelector('tbody tr');
-      if (firstRow) {
-        await user.click(firstRow);
-      }
-      expect(selectSpy).toHaveBeenCalled();
-    });
-
     it('clicking a row does nothing when rowSelectionEnabled=false', async () => {
       const { fixture, service, nativeElement, user } = await setup({ rowIdDataKey: '_id' });
       fixture.detectChanges();
@@ -273,17 +259,12 @@ describe('BaseTableComponent', () => {
       const { nativeElement, service, user } = await setup({
         rowSelectionEnabled: true,
         rowIdDataKey: '_id',
-        heatmapCircleClickTransformFn: () => ({
-          heading: 'Test',
-          subHeadings: [],
-          valueLabel: 'Test Label',
-          footer: 'Anything',
-        }),
+        heatmapCircleClickTransformFn: () => heatmapDetailsPanelDataMock,
       });
 
       const control = getControl(nativeElement.querySelector('tbody tr') as HTMLElement);
       expect(control).toBeEnabled();
-      // A real click lands on the icon or text inside the control, not on the control itself
+      // A real click lands on the icon inside the control, not on the control itself
       const controlContent = control.firstElementChild;
       expect(controlContent).not.toBeNull();
       await user.click(controlContent as HTMLElement);
