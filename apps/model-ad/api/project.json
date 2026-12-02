@@ -3,8 +3,6 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/model-ad/api/src",
   "projectType": "application",
-  "tags": ["type:service", "scope:backend", "language:typescript"],
-  "implicitDependencies": ["model-ad-api-description"],
   "targets": {
     "create-config": {
       "executor": "nx:run-commands",
@@ -13,54 +11,31 @@
         "cwd": "{projectRoot}"
       }
     },
-    "build": {
-      "executor": "@nx/webpack:webpack",
-      "outputs": ["{options.outputPath}"],
-      "defaultConfiguration": "production",
+    "build-dev": {
+      "executor": "nx:run-commands",
       "options": {
-        "target": "node",
-        "compiler": "tsc",
-        "outputPath": "dist/apps/model-ad/api",
-        "main": "{projectRoot}/src/main.ts",
-        "tsConfig": "apps/model-ad/api/tsconfig.app.json",
-        "assets": ["{projectRoot}/src/assets"],
-        "webpackConfig": "{projectRoot}/webpack.config.js",
-        "externalDependencies": []
+        "command": "./gradlew :{projectName}:build --continuous --exclude-task check"
       },
-      "configurations": {
-        "development": {},
-        "production": {}
-      }
+      "continuous": true
     },
     "serve": {
-      "executor": "@nx/js:node",
-      "defaultConfiguration": "development",
+      "executor": "nx:run-commands",
       "options": {
-        "buildTarget": "model-ad-api:build"
+        "command": "./gradlew :{projectName}:bootRun --exclude-task check"
       },
-      "configurations": {
-        "development": {
-          "buildTarget": "model-ad-api:build:development"
-        },
-        "production": {
-          "buildTarget": "model-ad-api:build:production"
-        }
-      }
+      "continuous": true,
+      "dependsOn": ["build-dev"]
     },
     "serve-detach": {
       "executor": "nx:run-commands",
       "options": {
         "command": "docker/model-ad/serve-detach.sh {projectName}"
-      },
-      "dependsOn": []
+      }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    },
-    "lint-fix": {
-      "executor": "@nx/eslint:lint",
+    "build-image-base": {
+      "executor": "nx:run-commands",
       "options": {
-        "fix": true
+        "command": "./gradlew :{projectName}:bootBuildImage"
       }
     },
     "scan-image": {
@@ -70,12 +45,16 @@
         "color": true
       }
     },
-    "test": {
-      "executor": "@nx/jest:jest",
-      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
+    "generate": {
+      "executor": "nx:run-commands",
       "options": {
-        "jestConfig": "{projectRoot}/jest.config.ts"
-      }
+        "commands": ["xargs rm -fr <.openapi-generator/FILES", "openapi-generator-cli generate"],
+        "cwd": "{projectRoot}",
+        "parallel": false
+      },
+      "dependsOn": ["^build"]
     }
-  }
+  },
+  "tags": ["type:service", "scope:backend", "language:java", "package-manager:gradle"],
+  "implicitDependencies": ["model-ad-api-description"]
 }

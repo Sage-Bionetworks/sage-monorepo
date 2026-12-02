@@ -86,7 +86,7 @@ nx run-many -t=generate -p=model-ad-*
 nx build model-ad-api-description
 ```
 
-`redocly.yaml` defines five APIs: `model-ad-public` (the published bundle from `openapi/openapi.yaml`) and four built from `src/` (`api-public`, `api-service`, `api-next-public`, `api-next-service`). The `-public` variants strip nodes flagged `x-sage-internal: true`; the `-service` variants keep everything.
+`redocly.yaml` defines two APIs, both built from `src/api.openapi.yaml`: `model-ad-public` (the published bundle in `openapi/openapi.yaml`, used by the Angular client and the API docs) strips nodes flagged `x-sage-internal: true`, and `api-service` (`openapi/api-service.openapi.yaml`, used by the Java server) keeps everything.
 
 ## Comparison Tool Pattern
 
