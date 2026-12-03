@@ -106,12 +106,12 @@ describe('BoxplotComponent', () => {
     const { component } = await setup();
 
     const labelToExpectedFormattedLabel = {
-      'short-dash': 'short-dash',
+      '3xTg-AD': '3xTg-AD',
       'short*star': 'short*star',
-      'long-onedash': 'long-\nonedash',
-      'long*onestar': 'long*\nonestar',
-      'long-multi-dash': 'long-\nmulti-dash',
-      'long*multi*star': 'long*\nmulti*star',
+      'Trem2-R47H_NSS.5xFAD': 'Trem2-\nR47H_NSS.5xFAD',
+      'Abca7*V1599M.5xFAD': 'Abca7*\nV1599M.5xFAD',
+      'long-label-multi-dash': 'long-\nlabel-multi-dash',
+      'long*label*multi*star': 'long*\nlabel*multi*star',
     };
 
     for (const [label, expectedFormattedLabel] of Object.entries(labelToExpectedFormattedLabel)) {
