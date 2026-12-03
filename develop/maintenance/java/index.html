@@ -2297,6 +2297,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#dependency-verification" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dependency Verification
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Dependency Verification">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#after-changing-dependencies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        After Changing Dependencies
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#tooling-commands" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3774,6 +3802,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#dependency-verification" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dependency Verification
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Dependency Verification">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#after-changing-dependencies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        After Changing Dependencies
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#tooling-commands" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4204,6 +4260,11 @@
 <td>Version bumps rarely here</td>
 </tr>
 <tr>
+<td><code>gradle/verification-metadata.xml</code></td>
+<td>SHA-256 checksums of every downloaded dependency and plugin</td>
+<td>Regenerate after every dependency change (see <a href="#dependency-verification">Dependency Verification</a>)</td>
+</tr>
+<tr>
 <td><code>buildSrc/</code></td>
 <td>Local convention plugins (Java, Spring Boot, Lombok, Jacoco, publishing)</td>
 <td>Contains a few hard‑coded versions (JUnit, Lombok, Jacoco) that must be manually synced</td>
@@ -4352,6 +4413,9 @@
 <li>Edit the target version(s) in <code>gradle/libs.versions.toml</code>.</li>
 <li>Manually synchronize any hard‑coded versions in <code>buildSrc</code> (JUnit, JUnit Platform launcher, Lombok, Jacoco).
    Update those literals to match the catalog (or the selected new version) and add an inline comment if deliberate divergence.</li>
+<li>Record the checksums of the new artifacts (see <a href="#dependency-verification">Dependency Verification</a>). Do this before any other Gradle command: until the file lists a new plugin or <code>buildSrc</code> dependency, every Gradle command fails while configuring the build, including <code>dependencyUpdates</code>.
+   <div class="highlight"><pre><span></span><code>./gradlew<span class="w"> </span>--write-verification-metadata<span class="w"> </span>sha256<span class="w"> </span><span class="nb">help</span>
+</code></pre></div></li>
 <li>Rerun <code>./gradlew dependencyUpdates --no-parallel</code> to confirm that the updates have been applied.</li>
 <li>Run a clean build:
    <div class="highlight"><pre><span></span><code>./gradlew<span class="w"> </span>clean<span class="w"> </span>build
@@ -4399,6 +4463,7 @@
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox"/><span class="task-list-indicator"></span></label> Only patch/minor versions included</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox"/><span class="task-list-indicator"></span></label> <code>gradle/libs.versions.toml</code> updated &amp; tidy (no orphaned commented versions)</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox"/><span class="task-list-indicator"></span></label> <code>buildSrc</code> literals (JUnit / Jacoco / Lombok) synced if touched</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox"/><span class="task-list-indicator"></span></label> <code>gradle/verification-metadata.xml</code> regenerated and its diff reviewed</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox"/><span class="task-list-indicator"></span></label> <code>./gradlew dependencyUpdates --no-parallel</code> now shows only pending majors (or nothing relevant)</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox"/><span class="task-list-indicator"></span></label> <code>./gradlew clean build</code> passes</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox"/><span class="task-list-indicator"></span></label> Targeted / affected integration tests run (if any)</li>
@@ -4432,6 +4497,25 @@
 <li>Merge promptly after review.</li>
 <li>Include mitigation note in release summary.</li>
 </ol>
+<h2 id="dependency-verification">Dependency Verification<a class="headerlink" href="#dependency-verification" title="Permanent link">&para;</a></h2>
+<p>Gradle <a href="https://docs.gradle.org/current/userguide/dependency_verification.html">dependency verification</a> checks every downloaded dependency, plugin and POM against the SHA-256 checksums in <code>gradle/verification-metadata.xml</code>. It covers the projects and <code>buildSrc</code>, and it re-checks jars and POMs already in the local Gradle cache, not only fresh downloads. A build fails with <code>Dependency verification failed</code> when an artifact is missing from the file or its checksum does not match.</p>
+<p>Sources and javadoc jars (<code>*-sources.jar</code>, <code>*-javadoc.jar</code>) are trusted without checksums. IDE imports (e.g. VS Code Java) download them to show library source, and the import fails if any of them is unverified. No build classpath uses them.</p>
+<p>In CI this limits what a tampered Gradle cache can do: a jar or POM that does not match its checksum fails the build instead of running. It is not a full defense. Verification does not check Gradle's binary metadata cache (<code>metadata-2.*</code>), and restoring a cache can write files outside the cached folder. So the cache is only as trustworthy as the job that saved it: only the CI <code>push</code> job on <code>main</code> saves it, other jobs only restore it, and release builds skip it.</p>
+<h3 id="after-changing-dependencies">After Changing Dependencies<a class="headerlink" href="#after-changing-dependencies" title="Permanent link">&para;</a></h3>
+<p>Any change that pulls in a new artifact (version bump, new library, new plugin, Gradle upgrade) must update the file in the same PR:</p>
+<div class="highlight"><pre><span></span><code>./gradlew<span class="w"> </span>--write-verification-metadata<span class="w"> </span>sha256<span class="w"> </span><span class="nb">help</span>
+</code></pre></div>
+<p><code>help</code> resolves every configuration Gradle can discover. Some artifacts are resolved only while a task runs (e.g. the JUnit Platform launcher or the JaCoCo agent during <code>test</code>). If a later build still fails verification, rerun the command with that task instead of <code>help</code>, e.g. <code>./gradlew --write-verification-metadata sha256 test</code>.</p>
+<p>Review the diff before committing:</p>
+<ul>
+<li>New <code>&lt;component&gt;</code> entries should match the dependencies you changed and their transitive dependencies.</li>
+<li>A changed checksum for a version that did not change is a red flag. Do not commit it; investigate where the artifact came from.</li>
+<li>Old entries are not removed automatically. To prune them, move the file aside, regenerate it, and compare.</li>
+</ul>
+<div class="admonition warning">
+<p class="admonition-title">Never disable verification to unblock a build</p>
+<p>Do not delete entries, add other <code>&lt;trust&gt;</code> rules, or switch to <code>--dependency-verification lenient</code> or <code>off</code> in committed config or CI. If a checksum mismatch looks legitimate (e.g. an artifact republished upstream), confirm it against the repository before recording it.</p>
+</div>
 <h2 id="tooling-commands">Tooling &amp; Commands<a class="headerlink" href="#tooling-commands" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -4670,6 +4754,7 @@
 <ul class="task-list">
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox"/><span class="task-list-indicator"></span></label> Versions updated only in <code>libs.versions.toml</code></li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox"/><span class="task-list-indicator"></span></label> No stray version strings left in module <code>build.gradle.kts</code></li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox"/><span class="task-list-indicator"></span></label> <code>gradle/verification-metadata.xml</code> changes match the dependency changes (no unexplained new groups or changed checksums for unchanged versions)</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox"/><span class="task-list-indicator"></span></label> All tests pass locally/CI</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox"/><span class="task-list-indicator"></span></label> Release notes/migration doc referenced (for majors)</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox"/><span class="task-list-indicator"></span></label> No forced resolutions added without justification</li>
@@ -4740,6 +4825,9 @@
 </ul>
 </li>
 <li>Bump those values to match the catalog (if defined there) or to the chosen new version if catalog does not track it yet.</li>
+<li>Record the checksums of the new artifacts (see <a href="#dependency-verification">Dependency Verification</a>):
+   <div class="highlight"><pre><span></span><code>./gradlew<span class="w"> </span>--write-verification-metadata<span class="w"> </span>sha256<span class="w"> </span><span class="nb">help</span>
+</code></pre></div></li>
 <li>Run a clean build to detect mismatches:
    <div class="highlight"><pre><span></span><code>./gradlew<span class="w"> </span>clean<span class="w"> </span>build
 </code></pre></div></li>
@@ -4780,11 +4868,12 @@
 <li>Baseline build:
    <div class="highlight"><pre><span></span><code>./gradlew<span class="w"> </span>clean<span class="w"> </span>build
 </code></pre></div></li>
-<li>Regenerate wrapper:
-   <div class="highlight"><pre><span></span><code>./gradlew<span class="w"> </span>wrapper<span class="w"> </span>--gradle-version<span class="w"> </span><span class="m">9</span>.1.0<span class="w"> </span>--distribution-type<span class="w"> </span>bin
+<li>Regenerate wrapper, pinning the distribution checksum published on the <a href="https://gradle.org/release-checksums/">Gradle release checksums</a> page (the <code>-bin.zip</code> "Binary-only" checksum):
+   <div class="highlight"><pre><span></span><code>./gradlew<span class="w"> </span>wrapper<span class="w"> </span>--gradle-version<span class="w"> </span><span class="m">9</span>.1.0<span class="w"> </span>--distribution-type<span class="w"> </span>bin<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--gradle-distribution-sha256-sum<span class="w"> </span>&lt;sha256-of-gradle-9.1.0-bin.zip&gt;
 </code></pre></div></li>
 <li>Inspect changes:<ul>
-<li><code>gradle/wrapper/gradle-wrapper.properties</code> updated (distributionUrl points to <code>gradle-9.1.0-bin.zip</code>)</li>
+<li><code>gradle/wrapper/gradle-wrapper.properties</code> updated (distributionUrl points to <code>gradle-9.1.0-bin.zip</code>, distributionSha256Sum matches the published checksum)</li>
 <li><code>gradlew</code> / <code>gradlew.bat</code> updated (commit them)</li>
 <li>Do not manually edit wrapper JAR/scripts; regenerate if unexpected</li>
 <li>If <code>gradle/wrapper/gradle-wrapper.jar</code> changed, commit it too. The <strong>Validate Gradle wrapper</strong> CI check fails unless the JAR matches an official Gradle release.</li>
@@ -4811,9 +4900,11 @@
 </code></pre></div>
 </li>
 <li>
-<p>Full rebuild to surface deprecations:
-   <div class="highlight"><pre><span></span><code>./gradlew<span class="w"> </span>clean<span class="w"> </span>build
-</code></pre></div></p>
+<p>Record the checksums for the new Gradle version (see <a href="#dependency-verification">Dependency Verification</a>), then do a full rebuild to surface deprecations. Each Gradle version bundles its own versions of the <code>kotlin-dsl</code> and Kotlin plugins that <code>buildSrc</code> applies, so the build fails verification until the file lists them:
+   <div class="highlight"><pre><span></span><code>./gradlew<span class="w"> </span>--write-verification-metadata<span class="w"> </span>sha256<span class="w"> </span><span class="nb">help</span>
+./gradlew<span class="w"> </span>clean<span class="w"> </span>build
+</code></pre></div>
+   In the <code>gradle/verification-metadata.xml</code> diff, the new entries should be the <code>kotlin-dsl</code> and Kotlin plugin artifacts and their dependencies.</p>
 </li>
 <li>Validate multi‑project &amp; Docker image builds:
    <div class="highlight"><pre><span></span><code>nx<span class="w"> </span>run-many<span class="w"> </span>--target<span class="o">=</span>build,build-image<span class="w"> </span>--projects<span class="o">=</span>tag:language:java
@@ -4822,7 +4913,7 @@
    <div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-fr<span class="w"> </span>gradlew.bat
 </code></pre></div></li>
 <li>Commit:
-   <div class="highlight"><pre><span></span><code>git<span class="w"> </span>add<span class="w"> </span>gradle/wrapper/gradle-wrapper.properties<span class="w"> </span>gradlew
+   <div class="highlight"><pre><span></span><code>git<span class="w"> </span>add<span class="w"> </span>gradle/wrapper/gradle-wrapper.properties<span class="w"> </span>gradlew<span class="w"> </span>gradle/verification-metadata.xml
 git<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">&quot;build: upgrade to Gradle 9.1.0&quot;</span>
 </code></pre></div></li>
 <li>PR description should include:<ul>
@@ -4841,8 +4932,10 @@ git<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </sp
 </ul>
 <h4 id="rollback">Rollback<a class="headerlink" href="#rollback" title="Permanent link">&para;</a></h4>
 <p>If a blocking issue appears:</p>
-<div class="highlight"><pre><span></span><code>./gradlew<span class="w"> </span>wrapper<span class="w"> </span>--gradle-version<span class="w"> </span>&lt;previous-version&gt;<span class="w"> </span>--distribution-type<span class="w"> </span>bin
-git<span class="w"> </span>add<span class="w"> </span>gradle/wrapper/gradle-wrapper.properties<span class="w"> </span>gradlew<span class="w"> </span>gradlew.bat
+<div class="highlight"><pre><span></span><code>./gradlew<span class="w"> </span>wrapper<span class="w"> </span>--gradle-version<span class="w"> </span>&lt;previous-version&gt;<span class="w"> </span>--distribution-type<span class="w"> </span>bin<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--gradle-distribution-sha256-sum<span class="w"> </span>&lt;sha256-of-previous-version-bin.zip&gt;
+./gradlew<span class="w"> </span>--write-verification-metadata<span class="w"> </span>sha256<span class="w"> </span><span class="nb">help</span>
+git<span class="w"> </span>add<span class="w"> </span>gradle/wrapper/gradle-wrapper.properties<span class="w"> </span>gradlew<span class="w"> </span>gradlew.bat<span class="w"> </span>gradle/verification-metadata.xml
 git<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">&quot;revert: downgrade Gradle to &lt;previous-version&gt; (regression)&quot;</span>
 </code></pre></div>
 <div class="admonition warning">
@@ -4851,7 +4944,10 @@ git<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </sp
 </div>
 <div class="admonition tip">
 <p class="admonition-title">Wrapper Integrity</p>
-<p>Always regenerate rather than manually editing wrapper files to ensure checksum authenticity.</p>
+<p>Always regenerate rather than manually editing wrapper files to ensure checksum authenticity.
+The wrapper refuses to run a downloaded distribution whose SHA-256 does not match
+<code>distributionSha256Sum</code>, so a stale checksum fails every build and CI job until fixed. Never drop
+the checksum to unblock a build; dropping it silently disables verification.</p>
 <p>The wrapper JAR is a committed binary that every Gradle job runs, and reviewers cannot read its diff. The <a href="https://github.com/Sage-Bionetworks/sage-monorepo/blob/main/.github/workflows/validate-gradle-wrapper.yml">Validate Gradle wrapper</a> workflow runs on every PR and push to <code>main</code>. It uses Gradle's <a href="https://github.com/gradle/actions/tree/main/wrapper-validation"><code>wrapper-validation</code></a> action to check every <code>gradle-wrapper.jar</code> against Gradle's published checksums. Checks that Gradle runs itself, such as a distribution checksum or dependency verification, run inside the wrapper, so they cannot detect a tampered wrapper JAR.</p>
 </div>
 <h3 id="updating-java-placeholder">Updating Java (Placeholder)<a class="headerlink" href="#updating-java-placeholder" title="Permanent link">&para;</a></h3>
