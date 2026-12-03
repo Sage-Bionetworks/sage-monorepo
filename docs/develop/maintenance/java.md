@@ -206,9 +206,9 @@ Batching several low‑risk version bumps into a single PR reduces review overhe
 
 ## Dependency Verification
 
-Gradle [dependency verification](https://docs.gradle.org/current/userguide/dependency_verification.html) checks every downloaded dependency, plugin and POM against the SHA-256 checksums in `gradle/verification-metadata.xml`. It covers the projects and `buildSrc`, and it re-checks files already in the local Gradle cache, not only fresh downloads.
+Gradle [dependency verification](https://docs.gradle.org/current/userguide/dependency_verification.html) checks every downloaded dependency, plugin and POM against the SHA-256 checksums in `gradle/verification-metadata.xml`. It covers the projects and `buildSrc`, and it re-checks jars and POMs already in the local Gradle cache, not only fresh downloads. A build fails with `Dependency verification failed` when an artifact is missing from the file or its checksum does not match.
 
-This is what makes the CI Gradle cache safe to share between jobs: a tampered jar restored from the cache fails the build instead of running. A build fails with `Dependency verification failed` when an artifact is missing from the file or its checksum does not match.
+In CI this limits what a tampered Gradle cache can do: a jar or POM that does not match its checksum fails the build instead of running. It is not a full defense. Verification does not check Gradle's binary metadata cache (`metadata-2.*`), and restoring a cache can write files outside the cached folder. So the cache is only as trustworthy as the job that saved it: only the CI `push` job on `main` saves it, other jobs only restore it, and release builds skip it.
 
 ### After Changing Dependencies
 
