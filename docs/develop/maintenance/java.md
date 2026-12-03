@@ -208,6 +208,8 @@ Batching several low‑risk version bumps into a single PR reduces review overhe
 
 Gradle [dependency verification](https://docs.gradle.org/current/userguide/dependency_verification.html) checks every downloaded dependency, plugin and POM against the SHA-256 checksums in `gradle/verification-metadata.xml`. It covers the projects and `buildSrc`, and it re-checks jars and POMs already in the local Gradle cache, not only fresh downloads. A build fails with `Dependency verification failed` when an artifact is missing from the file or its checksum does not match.
 
+Sources and javadoc jars (`*-sources.jar`, `*-javadoc.jar`) are trusted without checksums. IDE imports (e.g. VS Code Java) download them to show library source, and the import fails if any of them is unverified. No build classpath uses them.
+
 In CI this limits what a tampered Gradle cache can do: a jar or POM that does not match its checksum fails the build instead of running. It is not a full defense. Verification does not check Gradle's binary metadata cache (`metadata-2.*`), and restoring a cache can write files outside the cached folder. So the cache is only as trustworthy as the job that saved it: only the CI `push` job on `main` saves it, other jobs only restore it, and release builds skip it.
 
 ### After Changing Dependencies
@@ -228,7 +230,7 @@ Review the diff before committing:
 
 !!! warning "Never disable verification to unblock a build"
 
-    Do not delete entries, add broad `<trust>` rules, or switch to `--dependency-verification lenient` or `off` in committed config or CI. If a checksum mismatch looks legitimate (e.g. an artifact republished upstream), confirm it against the repository before recording it.
+    Do not delete entries, add other `<trust>` rules, or switch to `--dependency-verification lenient` or `off` in committed config or CI. If a checksum mismatch looks legitimate (e.g. an artifact republished upstream), confirm it against the repository before recording it.
 
 ## Tooling & Commands
 
