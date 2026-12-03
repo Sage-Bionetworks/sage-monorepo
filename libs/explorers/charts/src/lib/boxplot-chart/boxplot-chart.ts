@@ -6,10 +6,7 @@ import {
   SeriesOption,
 } from 'echarts';
 import { CallbackDataParams } from 'echarts/types/dist/shared';
-import {
-  grayGridBoxplotChartTheme,
-  minimalBoxplotChartTheme,
-} from '../chart-theme/boxplot-chart-theme';
+import { getBoxplotChartTheme } from '../chart-theme/boxplot-chart-theme';
 import {
   AUTO_Y_AXIS_MARGIN,
   CAPPED_POINT_SPACING_PX,
@@ -33,6 +30,7 @@ import {
   initChart,
   setNoDataOption,
 } from '../utils';
+import { getBoxplotXAxisLabelStyle } from './boxplot-x-axis-label';
 
 const valueXAxisId = 'value-x-axis';
 const defaultPointShape = 'circle';
@@ -138,8 +136,7 @@ export class BoxplotChart {
         z: axisZ,
         data: xAxisCategories,
         axisLabel: {
-          ...boxplotChartTheme.xAxisLabelTextStyle,
-          ...axisTickLabelStyle,
+          ...getBoxplotXAxisLabelStyle(boxplotChartTheme, axisTickLabelStyle),
           interval: 0, // ensure all labels are shown
           formatter: (value) => {
             if (xAxisLabelFormatter) {
@@ -304,8 +301,7 @@ export class BoxplotChart {
 
     const showLegend = boxplotProps.showLegend || false;
     const noDataStyle = boxplotProps.noDataStyle || 'textOnly';
-    const boxplotChartTheme =
-      chartStyle === 'grayGrid' ? grayGridBoxplotChartTheme : minimalBoxplotChartTheme;
+    const boxplotChartTheme = getBoxplotChartTheme(chartStyle);
 
     const noPoints = points.length === 0;
     const noSummaries = summaries == null || summaries.length === 0;
