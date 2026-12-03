@@ -116,11 +116,11 @@ Typical triggers for an update:
 2. Edit the target version(s) in `gradle/libs.versions.toml`.
 3. Manually synchronize any hard‑coded versions in `buildSrc` (JUnit, JUnit Platform launcher, Lombok, Jacoco).
    Update those literals to match the catalog (or the selected new version) and add an inline comment if deliberate divergence.
-4. Rerun `./gradlew dependencyUpdates --no-parallel` to confirm that the updates have been applied.
-5. Record the checksums of the new artifacts (see [Dependency Verification](#dependency-verification)):
+4. Record the checksums of the new artifacts (see [Dependency Verification](#dependency-verification)). Do this before any other Gradle command: until the file lists a new plugin or `buildSrc` dependency, every Gradle command fails while configuring the build, including `dependencyUpdates`.
    ```bash
    ./gradlew --write-verification-metadata sha256 help
    ```
+5. Rerun `./gradlew dependencyUpdates --no-parallel` to confirm that the updates have been applied.
 6. Run a clean build:
    ```bash
    ./gradlew clean build
@@ -214,7 +214,7 @@ In CI this limits what a tampered Gradle cache can do: a jar or POM that does no
 
 ### After Changing Dependencies
 
-Any change that pulls in a new artifact (version bump, new library, new plugin) must update the file in the same PR:
+Any change that pulls in a new artifact (version bump, new library, new plugin, Gradle upgrade) must update the file in the same PR:
 
 ```bash
 ./gradlew --write-verification-metadata sha256 help
@@ -427,11 +427,15 @@ When updating versions (e.g., via `./gradlew dependencyUpdates --no-parallel`):
    - Lombok default version in `LombokExtension`
    - Jacoco `toolVersion`
 3. Bump those values to match the catalog (if defined there) or to the chosen new version if catalog does not track it yet.
-4. Run a clean build to detect mismatches:
+4. Record the checksums of the new artifacts (see [Dependency Verification](#dependency-verification)):
+   ```bash
+   ./gradlew --write-verification-metadata sha256 help
+   ```
+5. Run a clean build to detect mismatches:
    ```bash
    ./gradlew clean build
    ```
-5. If a version in `buildSrc` intentionally differs (rare), document the rationale in an inline comment.
+6. If a version in `buildSrc` intentionally differs (rare), document the rationale in an inline comment.
 
 ### Suggested Future Improvement
 
@@ -507,10 +511,12 @@ Upgrading Gradle keeps build performance, security, and deprecation coverage cur
    OS:            Linux 6.1.148-173.267.amzn2023.x86_64 amd64
    ```
 
-5. Full rebuild to surface deprecations:
+5. Record the checksums for the new Gradle version (see [Dependency Verification](#dependency-verification)), then do a full rebuild to surface deprecations. Each Gradle version bundles its own versions of the `kotlin-dsl` and Kotlin plugins that `buildSrc` applies, so the build fails verification until the file lists them:
    ```bash
+   ./gradlew --write-verification-metadata sha256 help
    ./gradlew clean build
    ```
+   In the `gradle/verification-metadata.xml` diff, the new entries should be the `kotlin-dsl` and Kotlin plugin artifacts and their dependencies.
 6. Validate multi‑project & Docker image builds:
    ```bash
    nx run-many --target=build,build-image --projects=tag:language:java
@@ -521,7 +527,7 @@ Upgrading Gradle keeps build performance, security, and deprecation coverage cur
    ```
 8. Commit:
    ```bash
-   git add gradle/wrapper/gradle-wrapper.properties gradlew
+   git add gradle/wrapper/gradle-wrapper.properties gradlew gradle/verification-metadata.xml
    git commit -m "build: upgrade to Gradle 9.1.0"
    ```
 9. PR description should include:
@@ -543,7 +549,8 @@ If a blocking issue appears:
 ```bash
 ./gradlew wrapper --gradle-version <previous-version> --distribution-type bin \
   --gradle-distribution-sha256-sum <sha256-of-previous-version-bin.zip>
-git add gradle/wrapper/gradle-wrapper.properties gradlew gradlew.bat
+./gradlew --write-verification-metadata sha256 help
+git add gradle/wrapper/gradle-wrapper.properties gradlew gradlew.bat gradle/verification-metadata.xml
 git commit -m "revert: downgrade Gradle to <previous-version> (regression)"
 ```
 
