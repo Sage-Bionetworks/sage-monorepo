@@ -1,0 +1,28 @@
+name: Verify mirrored image digests
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify mirrored image digests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      # Runs on every PR (no path filter) so it can be a required status check. Dependabot reads
+      # new base image digests from mirror.gcr.io, so this confirms each pinned digest was
+      # published to the same repository on Docker Hub.
+      # TODO(SMR-847): remove once FROM lines use canonical docker.io names.
+      - name: Verify pinned mirror.gcr.io digests exist on Docker Hub
+        run: tools/verify-mirrored-image-digests.sh
