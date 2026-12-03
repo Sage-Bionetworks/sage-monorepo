@@ -6,6 +6,12 @@ updates:
     directory: /buildSrc/paketo-builder
     schedule:
       interval: weekly
+  # Paketo health-checker buildpack added by the sage.container-health-check convention plugin.
+  # Gradle reads it from the FROM line of this directory's Dockerfile, as above.
+  - package-ecosystem: docker
+    directory: /buildSrc/paketo-health-checker
+    schedule:
+      interval: weekly
   - package-ecosystem: github-actions
     directories:
       # `/` covers only .github/workflows and a root action.yml, so local composite actions are

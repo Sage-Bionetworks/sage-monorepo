@@ -1,5 +1,6 @@
 plugins {
   id("sage.spring-boot-application")
+  id("sage.container-health-check")
   id("sage.lombok")
 }
 
