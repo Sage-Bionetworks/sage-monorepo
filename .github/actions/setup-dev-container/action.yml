@@ -51,6 +51,9 @@ runs:
     # job that saved it, which is why only one trusted job saves it.
     # The unpacked wrapper distribution (checksum-checked only on download) and Gradle's derived
     # caches (compiled scripts, transformed jars) are never verified, so every job rebuilds them.
+    # The paths match the contents of modules-2, not the folder itself: actions/cache archives a
+    # matched folder with everything in it, so the exclusions would not apply. Gradle's lock files
+    # and gc.properties must not be copied between machines.
     - name: Define the Gradle cache
       id: gradle-cache
       shell: bash
@@ -72,7 +75,7 @@ runs:
           echo "key-prefix=${CACHE_KEY_PREFIX}"
           echo "key=${CACHE_KEY_PREFIX}${CACHE_KEY_HASH}"
           echo "paths<<EOF"
-          echo "/tmp/.gradle/caches/modules-2"
+          echo "/tmp/.gradle/caches/modules-2/*"
           echo "!/tmp/.gradle/caches/modules-2/*.lock"
           echo "!/tmp/.gradle/caches/modules-2/gc.properties"
           echo "EOF"
