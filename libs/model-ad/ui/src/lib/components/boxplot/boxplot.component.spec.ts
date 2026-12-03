@@ -1,8 +1,14 @@
 import { By } from '@angular/platform-browser';
+import { getBoxplotXAxisLabelFont, getTextWidth } from '@sagebionetworks/explorers/charts';
 import { BoxplotDirective } from '@sagebionetworks/explorers/charts-angular';
 import { Sex } from '@sagebionetworks/model-ad/api-client';
 import { render, screen } from '@testing-library/angular';
 import { BoxplotComponent, BoxplotData } from './boxplot.component';
+
+jest.mock('@sagebionetworks/explorers/charts', () => {
+  const actual = jest.requireActual('@sagebionetworks/explorers/charts');
+  return { ...actual, getTextWidth: jest.fn(actual.getTextWidth) };
+});
 
 const mockBoxplotData: BoxplotData = {
   age: '6 months',
@@ -118,5 +124,17 @@ describe('BoxplotComponent', () => {
       const formattedLabel = component.xAxisLabelFormatter(label);
       expect(formattedLabel).toBe(expectedFormattedLabel);
     }
+  });
+
+  it('measures x-axis labels in the font the chart draws them in', async () => {
+    const { component } = await setup();
+    const label = 'Trem2-R47H_NSS.5xFAD';
+
+    component.xAxisLabelFormatter(label);
+
+    expect(getTextWidth).toHaveBeenCalledWith(
+      label,
+      getBoxplotXAxisLabelFont(component.chartStyle),
+    );
   });
 });
