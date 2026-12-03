@@ -6,6 +6,7 @@ import {
   Y_AXIS_TICK_LABELS_MAX_WIDTH,
 } from '../constants';
 import { BoxplotChartTheme } from '../models/boxplot';
+import { ChartStyle } from '../models/chart';
 import { grayGridBaseChartTheme, minimalBaseChartTheme } from './base-theme';
 
 export const minimalBoxplotChartTheme: BoxplotChartTheme = {
@@ -73,3 +74,7 @@ export const grayGridBoxplotChartTheme: BoxplotChartTheme = {
     left: minimalBoxplotChartTheme.grid.left - 3, // ensure y-axis title with smaller font is still at the leftmost edge of the plot
   },
 };
+
+export function getBoxplotChartTheme(chartStyle: ChartStyle | undefined): BoxplotChartTheme {
+  return chartStyle === 'grayGrid' ? grayGridBoxplotChartTheme : minimalBoxplotChartTheme;
+}

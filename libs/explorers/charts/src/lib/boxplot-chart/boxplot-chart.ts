@@ -6,6 +6,7 @@ import {
   SeriesOption,
 } from 'echarts';
 import { CallbackDataParams } from 'echarts/types/dist/shared';
+import { getBoxplotChartTheme } from '../chart-theme/boxplot-chart-theme';
 import {
   AUTO_Y_AXIS_MARGIN,
   CAPPED_POINT_SPACING_PX,
@@ -29,7 +30,7 @@ import {
   initChart,
   setNoDataOption,
 } from '../utils';
-import { getBoxplotChartTheme, getBoxplotXAxisLabelStyle } from './boxplot-x-axis-label';
+import { getBoxplotXAxisLabelStyle } from './boxplot-x-axis-label';
 
 const valueXAxisId = 'value-x-axis';
 const defaultPointShape = 'circle';

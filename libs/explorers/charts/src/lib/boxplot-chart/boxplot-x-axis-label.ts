@@ -1,14 +1,7 @@
-import {
-  grayGridBoxplotChartTheme,
-  minimalBoxplotChartTheme,
-} from '../chart-theme/boxplot-chart-theme';
+import { getBoxplotChartTheme } from '../chart-theme/boxplot-chart-theme';
 import { AxisTickLabelStyle, ChartStyle } from '../models';
 import { BoxplotChartTheme } from '../models/boxplot';
 import { getChartFontFamily } from '../utils/chart-font';
-
-export function getBoxplotChartTheme(chartStyle: ChartStyle | undefined): BoxplotChartTheme {
-  return chartStyle === 'grayGrid' ? grayGridBoxplotChartTheme : minimalBoxplotChartTheme;
-}
 
 export function getBoxplotXAxisLabelStyle(
   boxplotChartTheme: BoxplotChartTheme,
