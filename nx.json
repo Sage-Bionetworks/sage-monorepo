@@ -241,6 +241,7 @@
     "defaultGradle": [
       "{projectRoot}/**/*",
       "{workspaceRoot}/gradle/libs.versions.toml",
+      "{workspaceRoot}/gradle/verification-metadata.xml",
       "{workspaceRoot}/gradle/wrapper/**/*",
       "{workspaceRoot}/buildSrc/**/*",
       "{workspaceRoot}/build.gradle.kts",

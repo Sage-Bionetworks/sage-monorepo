@@ -14,14 +14,15 @@ Java dependencies are managed primarily via the Gradle Version Catalog located a
 
 ### Key Files
 
-| File / Path                                          | Role / Purpose                                                           | Maintenance Notes                                                                       |
-| ---------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| `gradle/libs.versions.toml`                          | Central Gradle Version Catalog (aliases, bundles, plugin & lib versions) | Primary source of truth for versions                                                    |
-| `settings.gradle.kts`                                | Declares included projects & (optionally) plugin management              | Keep aligned with catalog usage                                                         |
-| `build.gradle.kts` (root)                            | Common repositories, shared plugin/application of conventions            | Avoid hard‑coded versions; delegate to catalog                                          |
-| `apps/*/build.gradle.kts`, `libs/*/build.gradle.kts` | Module build scripts consuming catalog aliases                           | Should not redefine versions directly                                                   |
-| `gradle.properties`                                  | JVM & Gradle configuration (memory, flags, toolchain hints)              | Version bumps rarely here                                                               |
-| `buildSrc/`                                          | Local convention plugins (Java, Spring Boot, Lombok, Jacoco, publishing) | Contains a few hard‑coded versions (JUnit, Lombok, Jacoco) that must be manually synced |
+| File / Path                                          | Role / Purpose                                                           | Maintenance Notes                                                                                  |
+| ---------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `gradle/libs.versions.toml`                          | Central Gradle Version Catalog (aliases, bundles, plugin & lib versions) | Primary source of truth for versions                                                               |
+| `settings.gradle.kts`                                | Declares included projects & (optionally) plugin management              | Keep aligned with catalog usage                                                                    |
+| `build.gradle.kts` (root)                            | Common repositories, shared plugin/application of conventions            | Avoid hard‑coded versions; delegate to catalog                                                     |
+| `apps/*/build.gradle.kts`, `libs/*/build.gradle.kts` | Module build scripts consuming catalog aliases                           | Should not redefine versions directly                                                              |
+| `gradle.properties`                                  | JVM & Gradle configuration (memory, flags, toolchain hints)              | Version bumps rarely here                                                                          |
+| `gradle/verification-metadata.xml`                   | SHA-256 checksums of every downloaded dependency and plugin              | Regenerate after every dependency change (see [Dependency Verification](#dependency-verification)) |
+| `buildSrc/`                                          | Local convention plugins (Java, Spring Boot, Lombok, Jacoco, publishing) | Contains a few hard‑coded versions (JUnit, Lombok, Jacoco) that must be manually synced            |
 
 !!! note "buildSrc maintenance"
 
@@ -115,14 +116,18 @@ Typical triggers for an update:
 2. Edit the target version(s) in `gradle/libs.versions.toml`.
 3. Manually synchronize any hard‑coded versions in `buildSrc` (JUnit, JUnit Platform launcher, Lombok, Jacoco).
    Update those literals to match the catalog (or the selected new version) and add an inline comment if deliberate divergence.
-4. Rerun `./gradlew dependencyUpdates --no-parallel` to confirm that the updates have been applied.
-5. Run a clean build:
+4. Record the checksums of the new artifacts (see [Dependency Verification](#dependency-verification)). Do this before any other Gradle command: until the file lists a new plugin or `buildSrc` dependency, every Gradle command fails while configuring the build, including `dependencyUpdates`.
+   ```bash
+   ./gradlew --write-verification-metadata sha256 help
+   ```
+5. Rerun `./gradlew dependencyUpdates --no-parallel` to confirm that the updates have been applied.
+6. Run a clean build:
    ```bash
    ./gradlew clean build
    ```
-6. Run tests selectively if change is scoped, otherwise full test suite.
-7. Commit with message: `chore(deps): bump <lib> to <version>`.
-8. Push branch & open/refresh PR.
+7. Run tests selectively if change is scoped, otherwise full test suite.
+8. Commit with message: `chore(deps): bump <lib> to <version>`.
+9. Push branch & open/refresh PR.
 
 ### Batching Patch & Minor Updates
 
@@ -165,6 +170,7 @@ Batching several low‑risk version bumps into a single PR reduces review overhe
 - [ ] Only patch/minor versions included
 - [ ] `gradle/libs.versions.toml` updated & tidy (no orphaned commented versions)
 - [ ] `buildSrc` literals (JUnit / Jacoco / Lombok) synced if touched
+- [ ] `gradle/verification-metadata.xml` regenerated and its diff reviewed
 - [ ] `./gradlew dependencyUpdates --no-parallel` now shows only pending majors (or nothing relevant)
 - [ ] `./gradlew clean build` passes
 - [ ] Targeted / affected integration tests run (if any)
@@ -197,6 +203,34 @@ Batching several low‑risk version bumps into a single PR reduces review overhe
 3. Run targeted tests + any security scan tasks.
 4. Merge promptly after review.
 5. Include mitigation note in release summary.
+
+## Dependency Verification
+
+Gradle [dependency verification](https://docs.gradle.org/current/userguide/dependency_verification.html) checks every downloaded dependency, plugin and POM against the SHA-256 checksums in `gradle/verification-metadata.xml`. It covers the projects and `buildSrc`, and it re-checks jars and POMs already in the local Gradle cache, not only fresh downloads. A build fails with `Dependency verification failed` when an artifact is missing from the file or its checksum does not match.
+
+Sources and javadoc jars (`*-sources.jar`, `*-javadoc.jar`) are trusted without checksums. IDE imports (e.g. VS Code Java) download them to show library source, and the import fails if any of them is unverified. No build classpath uses them.
+
+In CI this limits what a tampered Gradle cache can do: a jar or POM that does not match its checksum fails the build instead of running. It is not a full defense. Verification does not check Gradle's binary metadata cache (`metadata-2.*`), and restoring a cache can write files outside the cached folder. So the cache is only as trustworthy as the job that saved it: only the CI `push` job on `main` saves it, other jobs only restore it, and release builds skip it.
+
+### After Changing Dependencies
+
+Any change that pulls in a new artifact (version bump, new library, new plugin, Gradle upgrade) must update the file in the same PR:
+
+```bash
+./gradlew --write-verification-metadata sha256 help
+```
+
+`help` resolves every configuration Gradle can discover. Some artifacts are resolved only while a task runs (e.g. the JUnit Platform launcher or the JaCoCo agent during `test`). If a later build still fails verification, rerun the command with that task instead of `help`, e.g. `./gradlew --write-verification-metadata sha256 test`.
+
+Review the diff before committing:
+
+- New `<component>` entries should match the dependencies you changed and their transitive dependencies.
+- A changed checksum for a version that did not change is a red flag. Do not commit it; investigate where the artifact came from.
+- Old entries are not removed automatically. To prune them, move the file aside, regenerate it, and compare.
+
+!!! warning "Never disable verification to unblock a build"
+
+    Do not delete entries, add other `<trust>` rules, or switch to `--dependency-verification lenient` or `off` in committed config or CI. If a checksum mismatch looks legitimate (e.g. an artifact republished upstream), confirm it against the repository before recording it.
 
 ## Tooling & Commands
 
@@ -340,6 +374,7 @@ Track key metrics (startup time, heap, request latency). For significant framewo
 
 - [ ] Versions updated only in `libs.versions.toml`
 - [ ] No stray version strings left in module `build.gradle.kts`
+- [ ] `gradle/verification-metadata.xml` changes match the dependency changes (no unexplained new groups or changed checksums for unchanged versions)
 - [ ] All tests pass locally/CI
 - [ ] Release notes/migration doc referenced (for majors)
 - [ ] No forced resolutions added without justification
@@ -392,11 +427,15 @@ When updating versions (e.g., via `./gradlew dependencyUpdates --no-parallel`):
    - Lombok default version in `LombokExtension`
    - Jacoco `toolVersion`
 3. Bump those values to match the catalog (if defined there) or to the chosen new version if catalog does not track it yet.
-4. Run a clean build to detect mismatches:
+4. Record the checksums of the new artifacts (see [Dependency Verification](#dependency-verification)):
+   ```bash
+   ./gradlew --write-verification-metadata sha256 help
+   ```
+5. Run a clean build to detect mismatches:
    ```bash
    ./gradlew clean build
    ```
-5. If a version in `buildSrc` intentionally differs (rare), document the rationale in an inline comment.
+6. If a version in `buildSrc` intentionally differs (rare), document the rationale in an inline comment.
 
 ### Suggested Future Improvement
 
@@ -439,12 +478,13 @@ Upgrading Gradle keeps build performance, security, and deprecation coverage cur
    ```bash
    ./gradlew clean build
    ```
-2. Regenerate wrapper:
+2. Regenerate wrapper, pinning the distribution checksum published on the [Gradle release checksums](https://gradle.org/release-checksums/) page (the `-bin.zip` "Binary-only" checksum):
    ```bash
-   ./gradlew wrapper --gradle-version 9.1.0 --distribution-type bin
+   ./gradlew wrapper --gradle-version 9.1.0 --distribution-type bin \
+     --gradle-distribution-sha256-sum <sha256-of-gradle-9.1.0-bin.zip>
    ```
 3. Inspect changes:
-   - `gradle/wrapper/gradle-wrapper.properties` updated (distributionUrl points to `gradle-9.1.0-bin.zip`)
+   - `gradle/wrapper/gradle-wrapper.properties` updated (distributionUrl points to `gradle-9.1.0-bin.zip`, distributionSha256Sum matches the published checksum)
    - `gradlew` / `gradlew.bat` updated (commit them)
    - Do not manually edit wrapper JAR/scripts; regenerate if unexpected
    - If `gradle/wrapper/gradle-wrapper.jar` changed, commit it too. The **Validate Gradle wrapper** CI check fails unless the JAR matches an official Gradle release.
@@ -472,10 +512,12 @@ Upgrading Gradle keeps build performance, security, and deprecation coverage cur
    OS:            Linux 6.1.148-173.267.amzn2023.x86_64 amd64
    ```
 
-5. Full rebuild to surface deprecations:
+5. Record the checksums for the new Gradle version (see [Dependency Verification](#dependency-verification)), then do a full rebuild to surface deprecations. Each Gradle version bundles its own versions of the `kotlin-dsl` and Kotlin plugins that `buildSrc` applies, so the build fails verification until the file lists them:
    ```bash
+   ./gradlew --write-verification-metadata sha256 help
    ./gradlew clean build
    ```
+   In the `gradle/verification-metadata.xml` diff, the new entries should be the `kotlin-dsl` and Kotlin plugin artifacts and their dependencies.
 6. Validate multi‑project & Docker image builds:
    ```bash
    nx run-many --target=build,build-image --projects=tag:language:java
@@ -486,7 +528,7 @@ Upgrading Gradle keeps build performance, security, and deprecation coverage cur
    ```
 8. Commit:
    ```bash
-   git add gradle/wrapper/gradle-wrapper.properties gradlew
+   git add gradle/wrapper/gradle-wrapper.properties gradlew gradle/verification-metadata.xml
    git commit -m "build: upgrade to Gradle 9.1.0"
    ```
 9. PR description should include:
@@ -506,8 +548,10 @@ Upgrading Gradle keeps build performance, security, and deprecation coverage cur
 If a blocking issue appears:
 
 ```bash
-./gradlew wrapper --gradle-version <previous-version> --distribution-type bin
-git add gradle/wrapper/gradle-wrapper.properties gradlew gradlew.bat
+./gradlew wrapper --gradle-version <previous-version> --distribution-type bin \
+  --gradle-distribution-sha256-sum <sha256-of-previous-version-bin.zip>
+./gradlew --write-verification-metadata sha256 help
+git add gradle/wrapper/gradle-wrapper.properties gradlew gradlew.bat gradle/verification-metadata.xml
 git commit -m "revert: downgrade Gradle to <previous-version> (regression)"
 ```
 
@@ -518,6 +562,9 @@ git commit -m "revert: downgrade Gradle to <previous-version> (regression)"
 !!! tip "Wrapper Integrity"
 
     Always regenerate rather than manually editing wrapper files to ensure checksum authenticity.
+    The wrapper refuses to run a downloaded distribution whose SHA-256 does not match
+    `distributionSha256Sum`, so a stale checksum fails every build and CI job until fixed. Never drop
+    the checksum to unblock a build; dropping it silently disables verification.
 
     The wrapper JAR is a committed binary that every Gradle job runs, and reviewers cannot read its diff. The [Validate Gradle wrapper](https://github.com/Sage-Bionetworks/sage-monorepo/blob/main/.github/workflows/validate-gradle-wrapper.yml) workflow runs on every PR and push to `main`. It uses Gradle's [`wrapper-validation`](https://github.com/gradle/actions/tree/main/wrapper-validation) action to check every `gradle-wrapper.jar` against Gradle's published checksums. Checks that Gradle runs itself, such as a distribution checksum or dependency verification, run inside the wrapper, so they cannot detect a tampered wrapper JAR.
 
