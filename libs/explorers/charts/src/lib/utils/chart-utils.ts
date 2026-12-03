@@ -15,12 +15,28 @@ export function ensureChartDomHasHeight(
   }
 }
 
-export function initChart(chartDom: HTMLDivElement | HTMLCanvasElement, initialHeight = '350px') {
+export interface InitializedChart {
+  chart: ECharts;
+  resizeObserver: ResizeObserver;
+}
+
+/** Release the result with disposeChart, so the resize observer stops with the chart. */
+export function initChart(
+  chartDom: HTMLDivElement | HTMLCanvasElement,
+  initialHeight = '350px',
+): InitializedChart {
   ensureChartDomHasHeight(chartDom, initialHeight);
   // A theme default, unlike an option, survives each chart's setOption(option, true) reset.
   const chart = echarts.init(chartDom, { textStyle: { fontFamily: getChartFontFamily() } });
-  resizeChartOnWindowResize(chartDom, chart);
-  return chart;
+  const resizeObserver = resizeChartOnWindowResize(chartDom, chart);
+  return { chart, resizeObserver };
+}
+
+// The observer is disconnected first: removing the chart's element resizes it, and a resize
+// reaching an already disposed chart makes ECharts warn that the instance has been disposed.
+export function disposeChart(chart?: ECharts, resizeObserver?: ResizeObserver) {
+  resizeObserver?.disconnect();
+  chart?.dispose();
 }
 
 // ensure chart resizes -- see https://github.com/apache/echarts/issues/17428#issuecomment-1723693844
@@ -28,11 +44,12 @@ export function initChart(chartDom: HTMLDivElement | HTMLCanvasElement, initialH
 export function resizeChartOnWindowResize(
   chartDom: HTMLDivElement | HTMLCanvasElement,
   chart: ECharts,
-) {
+): ResizeObserver {
   const resizeObserver = new ResizeObserver(() => {
     chart.resize();
   });
   resizeObserver.observe(chartDom);
+  return resizeObserver;
 }
 
 export function setNoDataOption(chart: ECharts, noDataStyle: 'textOnly' | 'grayBackground') {

@@ -4,7 +4,7 @@ import { DARK_TOOLTIP, DEFAULT_COLOR, DEFAULT_POINT_SIZE } from '../constants';
 import { CandlestickProps } from '../models';
 import { AXIS_STYLE, CI_LINE_WIDTH, GRID_TOP, TEXT_STYLE } from '../point-plot-defaults';
 import { GridCoordSys } from '../types';
-import { initChart, setNoDataOption } from '../utils';
+import { disposeChart, initChart, setNoDataOption } from '../utils';
 
 const REFERENCE_LINE_STYLE = { lineWidth: 1, fill: 'none' };
 
@@ -127,14 +127,18 @@ function dotSeries(props: CandlestickProps): ScatterSeriesOption {
 
 export class CandlestickChart {
   chart: ECharts | undefined;
+  private resizeObserver: ResizeObserver | undefined;
 
   constructor(chartDom: HTMLDivElement | HTMLCanvasElement, props: CandlestickProps) {
-    this.chart = initChart(chartDom, DEFAULT_CHART_HEIGHT);
+    ({ chart: this.chart, resizeObserver: this.resizeObserver } = initChart(
+      chartDom,
+      DEFAULT_CHART_HEIGHT,
+    ));
     this.setOptions(props);
   }
 
   destroy() {
-    this.chart?.dispose();
+    disposeChart(this.chart, this.resizeObserver);
   }
 
   setOptions(props: CandlestickProps) {

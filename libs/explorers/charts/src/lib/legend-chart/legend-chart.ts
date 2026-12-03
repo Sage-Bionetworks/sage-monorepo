@@ -1,19 +1,23 @@
 import { ECharts, EChartsOption } from 'echarts';
 import { grayGridBaseChartTheme, minimalBaseChartTheme } from '../chart-theme/base-theme';
 import { LegendProps } from '../models';
-import { initChart } from '../utils';
+import { disposeChart, initChart } from '../utils';
 
 export class LegendChart {
   private readonly INITIAL_CHART_HEIGHT = '25px';
   chart: ECharts | undefined;
+  private resizeObserver: ResizeObserver | undefined;
 
   constructor(chartDom: HTMLDivElement | HTMLCanvasElement, legendProps: LegendProps) {
-    this.chart = initChart(chartDom, this.INITIAL_CHART_HEIGHT);
+    ({ chart: this.chart, resizeObserver: this.resizeObserver } = initChart(
+      chartDom,
+      this.INITIAL_CHART_HEIGHT,
+    ));
     this.setOptions(legendProps);
   }
 
   destroy() {
-    this.chart?.dispose();
+    disposeChart(this.chart, this.resizeObserver);
   }
 
   setOptions(legendProps: LegendProps) {

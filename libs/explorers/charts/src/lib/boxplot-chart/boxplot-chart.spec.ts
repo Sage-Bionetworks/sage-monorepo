@@ -36,11 +36,15 @@ describe('BoxplotChart', () => {
     dispose: jest.fn(),
     convertToPixel: (_finder: unknown, value: number) => value * pxPerCategory,
   };
+  const mockResizeObserver = { disconnect: jest.fn() };
 
   beforeEach(() => {
     jest.clearAllMocks();
     pxPerCategory = 400;
-    (initChart as jest.Mock).mockReturnValue(mockChart);
+    (initChart as jest.Mock).mockReturnValue({
+      chart: mockChart,
+      resizeObserver: mockResizeObserver,
+    });
   });
 
   function getOption(): EChartsOption {
@@ -70,6 +74,18 @@ describe('BoxplotChart', () => {
       .map((series) => String(series.name))
       .filter((name) => name.endsWith(CAPPED_POINT_SERIES_NAME_SUFFIX));
   }
+
+  describe('destroy', () => {
+    it('disposes the chart', () => {
+      makeChart().destroy();
+      expect(mockChart.dispose).toHaveBeenCalled();
+    });
+
+    it('stops resizing the chart', () => {
+      makeChart().destroy();
+      expect(mockResizeObserver.disconnect).toHaveBeenCalled();
+    });
+  });
 
   describe('setOptions -- no data', () => {
     it('calls setNoDataOption when there are neither points nor summaries', () => {

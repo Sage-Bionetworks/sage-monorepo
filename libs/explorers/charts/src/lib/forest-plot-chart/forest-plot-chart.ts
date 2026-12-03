@@ -2,7 +2,7 @@ import { ECharts, EChartsOption } from 'echarts';
 import { DARK_TOOLTIP } from '../constants';
 import { ForestPlotProps } from '../models';
 import { AXIS_STYLE, GRID_TOP, TEXT_STYLE } from '../point-plot-defaults';
-import { buildTooltip, initChart, setNoDataOption } from '../utils';
+import { buildTooltip, disposeChart, initChart, setNoDataOption } from '../utils';
 import {
   buildBoldYAxisLabelFormatter,
   buildXAxis,
@@ -28,6 +28,7 @@ export function computeInitialHeight(rowCount: number): string {
 
 export class ForestPlotChart {
   chart: ECharts | undefined;
+  private resizeObserver: ResizeObserver | undefined;
   private rowHoverController: RowHoverController | null = null;
   private ciLineHoverController: CILineHoverController | null = null;
 
@@ -35,10 +36,10 @@ export class ForestPlotChart {
     // Height is set once at construction time based on the number of rows to render.
     // If row count changes after construction (via setOptions), the DOM height will not update.
     // This is intentional for the current use case where row count is fixed.
-    this.chart = initChart(
+    ({ chart: this.chart, resizeObserver: this.resizeObserver } = initChart(
       chartDom,
       computeInitialHeight(props.yAxisCategories?.length ?? props.items.length),
-    );
+    ));
     this.setOptions(props);
   }
 
@@ -47,7 +48,7 @@ export class ForestPlotChart {
     this.rowHoverController = null;
     this.ciLineHoverController?.detach();
     this.ciLineHoverController = null;
-    this.chart?.dispose();
+    disposeChart(this.chart, this.resizeObserver);
   }
 
   setOptions(props: ForestPlotProps) {
