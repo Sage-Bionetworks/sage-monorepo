@@ -24,7 +24,7 @@ services:
       agora-app:
         condition: service_healthy
       agora-api-next:
-        condition: service_started
+        condition: service_healthy
     extra_hosts:
       - 'agora-api-docs:host-gateway'
       - 'agora-api-next:host-gateway'
