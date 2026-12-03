@@ -7,7 +7,11 @@ updates:
     schedule:
       interval: weekly
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      # `/` covers only .github/workflows and a root action.yml, so local composite actions are
+      # listed separately.
+      - /
+      - /.github/actions/*
     schedule:
       interval: weekly
     groups:
