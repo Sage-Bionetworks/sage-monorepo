@@ -24,6 +24,9 @@ jobs:
           - agora
           - model-ad
           - qtl
+    # Caps the called workflow, which runs fork PR code on pull_request_target. Only the CI push job
+    # saves the Gradle cache.
+    cache-mode: read
     uses: ./.github/workflows/e2e-explorer.yaml
     with:
       explorer: ${{ matrix.explorer }}
