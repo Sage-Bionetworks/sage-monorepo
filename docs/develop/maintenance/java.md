@@ -108,7 +108,7 @@ Typical triggers for an update:
 - Upcoming EOL (JDK, framework, or library support window closing)
 - Performance / memory / stability regression fix available upstream
 - Build warnings or deprecations indicating future breakage
-- (Future) Automated bot PR (Renovate / Dependabot) once enabled
+- Dependabot PR for a new Gradle wrapper version (see [Upgrading Gradle](#upgrading-gradle)). Libraries get no bot PRs yet.
 
 ## Workflow: Routine Upgrade (Patch / Minor)
 
@@ -226,7 +226,7 @@ Review the diff before committing:
 
 - New `<component>` entries should match the dependencies you changed and their transitive dependencies.
 - A changed checksum for a version that did not change is a red flag. Do not commit it; investigate where the artifact came from.
-- Old entries are not removed automatically. To prune them, move the file aside, regenerate it, and compare.
+- Old entries are not removed automatically. To find them, copy the file aside, empty its `<components>` block (keep `<configuration>`), rerun the command, and compare the two files. Remove only the entries the change made unused, e.g. the previous Gradle version's Kotlin plugin. Other entries missing from the new file may be ones resolved only while a task runs, so keep them. Then rebuild and rerun the tests.
 
 !!! warning "Never disable verification to unblock a build"
 
@@ -460,6 +460,7 @@ Upgrading Gradle keeps build performance, security, and deprecation coverage cur
 
 #### When to Upgrade
 
+- Dependabot opened a `gradle-wrapper` PR (it checks for new Gradle versions weekly)
 - New major or minor with performance improvements or important bug fixes
 - Deprecation warnings appearing in current builds that will become errors next release
 - Plugin ecosystem (e.g., Spring Boot plugin) now officially supports a newer Gradle baseline
@@ -472,66 +473,60 @@ Upgrading Gradle keeps build performance, security, and deprecation coverage cur
 - [ ] Ensure CI images / dev container already have a compatible JDK (Gradle 9 requires Java 21+)
 - [ ] No custom init scripts or build logic relying on removed APIs
 
-#### Upgrade Procedure (Example: 9.1.0)
+#### Upgrade Procedure (Example: 9.9.3)
 
-1. Baseline build:
+Dependabot checks for new Gradle versions every week and opens a `gradle-wrapper` PR. Its PR updates `gradle/wrapper/gradle-wrapper.properties` (including `distributionSha256Sum`), `gradle/wrapper/gradle-wrapper.jar` and `gradlew`. It can't update `gradle/verification-metadata.xml`, so the PR fails CI until you finish these steps on its branch. To upgrade without a Dependabot PR, see [Changing the Gradle Version by Hand](#changing-the-gradle-version-by-hand).
+
+1. Check out the Dependabot PR's branch:
    ```bash
-   ./gradlew clean build
+   gh pr checkout <pr-number>
    ```
-2. Regenerate wrapper, pinning the distribution checksum published on the [Gradle release checksums](https://gradle.org/release-checksums/) page (the `-bin.zip` "Binary-only" checksum):
+2. Review the wrapper changes in the PR's diff:
+   - `distributionUrl` points to `gradle-9.9.3-bin.zip`.
+   - `distributionSha256Sum` matches the `-bin.zip` ("Binary-only") checksum on the [Gradle release checksums](https://gradle.org/release-checksums/) page.
+   - `gradle-wrapper.jar` and `gradlew` changed too. Don't edit them by hand. The **Validate Gradle wrapper** CI check fails unless the JAR matches an official Gradle release.
+3. If the PR adds `gradlew.bat`, delete it. The repo doesn't ship the Windows wrapper.
    ```bash
-   ./gradlew wrapper --gradle-version 9.1.0 --distribution-type bin \
-     --gradle-distribution-sha256-sum <sha256-of-gradle-9.1.0-bin.zip>
+   git rm gradlew.bat
    ```
-3. Inspect changes:
-   - `gradle/wrapper/gradle-wrapper.properties` updated (distributionUrl points to `gradle-9.1.0-bin.zip`, distributionSha256Sum matches the published checksum)
-   - `gradlew` / `gradlew.bat` updated (commit them)
-   - Do not manually edit wrapper JAR/scripts; regenerate if unexpected
-   - If `gradle/wrapper/gradle-wrapper.jar` changed, commit it too. The **Validate Gradle wrapper** CI check fails unless the JAR matches an official Gradle release.
-4. Verify version:
+4. Check the version:
 
    ```bash
    ./gradlew --version
    ```
 
-   Expected style of output:
+   The output starts like this:
 
    ```console
    ------------------------------------------------------------
-   Gradle 9.1.0
+   Gradle 9.9.3
    ------------------------------------------------------------
 
-   Build time:    2025-09-18 13:05:56 UTC
-   Revision:      e45a8dbf2470c2e2474ccc25be9f49331406a07e
+   Build time:    2026-11-27 14:04:14 UTC
+   Revision:      0dd6ee0b627383856db81ba6635c3fc6718160ce
 
-   Kotlin:        2.2.0
-   Groovy:        4.0.28
-   Ant:           Apache Ant(TM) version 1.10.15 compiled on August 25 2024
-   Launcher JVM:  21.0.7 (Microsoft 21.0.7+6-LTS)
-   Daemon JVM:    /usr/local/sdkman/candidates/java/21.0.7-ms
-   OS:            Linux 6.1.148-173.267.amzn2023.x86_64 amd64
+   Kotlin:        2.4.21
    ```
 
-5. Record the checksums for the new Gradle version (see [Dependency Verification](#dependency-verification)), then do a full rebuild to surface deprecations. Each Gradle version bundles its own versions of the `kotlin-dsl` and Kotlin plugins that `buildSrc` applies, so the build fails verification until the file lists them:
+5. Record the checksums for the new Gradle version (see [Dependency Verification](#dependency-verification)). Do this before any other Gradle command. Each Gradle version bundles its own `kotlin-dsl` and Kotlin plugins, which `buildSrc` applies, so every command fails verification until the file lists them.
    ```bash
    ./gradlew --write-verification-metadata sha256 help
-   ./gradlew clean build
    ```
-   In the `gradle/verification-metadata.xml` diff, the new entries should be the `kotlin-dsl` and Kotlin plugin artifacts and their dependencies.
-6. Validate multi‑project & Docker image builds:
+   In the `gradle/verification-metadata.xml` diff, the new entries should be the `kotlin-dsl` and Kotlin plugin artifacts and their dependencies. Prune the previous version's entries as described in [After Changing Dependencies](#after-changing-dependencies).
+6. Build and test all Java projects, including the Docker images:
    ```bash
    nx run-many --target=build,build-image --projects=tag:language:java
+   nx run-many --target=test --projects=tag:language:java
    ```
-7. Remove the Gradle wrapper for Windows:
+   If a task fails with `Dependency verification failed`, rerun step 5 with that task instead of `help`.
+7. Commit and push to the PR's branch:
    ```bash
-   rm -fr gradlew.bat
+   git add gradle/verification-metadata.xml
+   git commit -m "build(sage-monorepo): record checksums for Gradle 9.9.3"
+   git push
    ```
-8. Commit:
-   ```bash
-   git add gradle/wrapper/gradle-wrapper.properties gradlew gradle/verification-metadata.xml
-   git commit -m "build: upgrade to Gradle 9.1.0"
-   ```
-9. PR description should include:
+   Don't comment `@dependabot recreate` afterwards. It rebuilds the PR and drops your commit.
+8. Update the PR title to the repo's `type(scope): summary (TICKET-ID)` format. Its description should include:
    - Release notes link
    - Summary of any new deprecation warnings (or none)
    - Confirmation of successful full + Docker image builds
@@ -543,17 +538,20 @@ Upgrading Gradle keeps build performance, security, and deprecation coverage cur
 - [ ] (If using scans) No major regression in configuration time
 - [ ] Team notified to clear local caches only if necessary
 
-#### Rollback
+#### Changing the Gradle Version by Hand
 
-If a blocking issue appears:
+Use this to upgrade without a Dependabot PR, or to roll back a blocking regression. Run the `wrapper` task twice. The first run, on the current version, updates `gradle-wrapper.properties`. The second run, on the new version, updates `gradle-wrapper.jar` and `gradlew` to that version's copies. Record the checksums between the two runs, since the second run fails verification until the file lists the new version's Kotlin plugins.
 
 ```bash
-./gradlew wrapper --gradle-version <previous-version> --distribution-type bin \
-  --gradle-distribution-sha256-sum <sha256-of-previous-version-bin.zip>
+./gradlew wrapper --gradle-version <version> --distribution-type bin \
+  --gradle-distribution-sha256-sum <sha256-of-gradle-<version>-bin.zip>
 ./gradlew --write-verification-metadata sha256 help
-git add gradle/wrapper/gradle-wrapper.properties gradlew gradlew.bat gradle/verification-metadata.xml
-git commit -m "revert: downgrade Gradle to <previous-version> (regression)"
+./gradlew wrapper --gradle-version <version> --distribution-type bin \
+  --gradle-distribution-sha256-sum <sha256-of-gradle-<version>-bin.zip>
+rm -f gradlew.bat
 ```
+
+Then continue from step 4 of the [Upgrade Procedure](#upgrade-procedure-example-993), and commit `gradle/wrapper/`, `gradlew` and `gradle/verification-metadata.xml` together.
 
 !!! warning "Plugin Compatibility"
 

@@ -27,3 +27,12 @@ updates:
         update-types:
           - minor
           - patch
+  # Only the Gradle wrapper: Dependabot can't update gradle/verification-metadata.xml, so library
+  # PRs would fail verification. Wrapper PRs need the checksums regenerated on their branch (see
+  # "Upgrading Gradle" in docs/develop/maintenance/java.md).
+  - package-ecosystem: gradle
+    directory: /
+    allow:
+      - dependency-name: gradle-wrapper
+    schedule:
+      interval: weekly
