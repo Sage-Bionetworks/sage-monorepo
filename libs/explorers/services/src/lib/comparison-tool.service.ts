@@ -1502,8 +1502,9 @@ export class ComparisonToolService<T> {
       this.fetchedSelectedRowSignal.set(row);
       return;
     }
+    // The auto-select effect picks the first row once the table isn't loading, so a URL change that
+    // also changes the filters selects the first of the new results, not the old ones on screen.
     this.selectedRowIdSignal.set(null);
-    this.autoSelectFirstRow();
   }
 
   setHoveredRowId(id: string | null): void {

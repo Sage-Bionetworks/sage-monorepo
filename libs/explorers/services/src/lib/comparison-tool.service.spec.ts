@@ -2769,6 +2769,21 @@ describe('ComparisonToolService', () => {
             expect(service.selectedRowId()).toBe('row-2');
           }));
 
+          it('should select the first of the new results when the lookup misses before they land', fakeAsync(() => {
+            connectWithFetch({}, () => of(undefined));
+            showResults(['old-1', 'old-2']);
+            const newResults$ = new Subject<ComparisonToolFetchResult<Row>>();
+            service.fetchUnpinned(newResults$);
+
+            paramsSubject.next({ selectedRowId: 'row-30' });
+            tick();
+            newResults$.next({ data: rows('new-1', 'new-2'), totalCount: 2 });
+            newResults$.complete();
+            tick();
+
+            expect(service.selectedRowId()).toBe('new-1');
+          }));
+
           it('should ignore an answer about a row that is no longer selected', fakeAsync(() => {
             const fetchedRow$ = new Subject<Row | undefined>();
             connectWithFetch({ selectedRowId: 'row-30' }, () => fetchedRow$);
