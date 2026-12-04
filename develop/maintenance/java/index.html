@@ -2636,10 +2636,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#upgrade-procedure-example-910" class="md-nav__link">
+  <a href="#upgrade-procedure-example-993" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Upgrade Procedure (Example: 9.1.0)
+        Upgrade Procedure (Example: 9.9.3)
       
     </span>
   </a>
@@ -2658,10 +2658,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#rollback" class="md-nav__link">
+  <a href="#changing-the-gradle-version-by-hand" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Rollback
+        Changing the Gradle Version by Hand
       
     </span>
   </a>
@@ -4141,10 +4141,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#upgrade-procedure-example-910" class="md-nav__link">
+  <a href="#upgrade-procedure-example-993" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Upgrade Procedure (Example: 9.1.0)
+        Upgrade Procedure (Example: 9.9.3)
       
     </span>
   </a>
@@ -4163,10 +4163,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#rollback" class="md-nav__link">
+  <a href="#changing-the-gradle-version-by-hand" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Rollback
+        Changing the Gradle Version by Hand
       
     </span>
   </a>
@@ -4405,7 +4405,7 @@
 <li>Upcoming EOL (JDK, framework, or library support window closing)</li>
 <li>Performance / memory / stability regression fix available upstream</li>
 <li>Build warnings or deprecations indicating future breakage</li>
-<li>(Future) Automated bot PR (Renovate / Dependabot) once enabled</li>
+<li>Dependabot PR for a new Gradle wrapper version (see <a href="#upgrading-gradle">Upgrading Gradle</a>). Libraries get no bot PRs yet.</li>
 </ul>
 <h2 id="workflow-routine-upgrade-patch-minor">Workflow: Routine Upgrade (Patch / Minor)<a class="headerlink" href="#workflow-routine-upgrade-patch-minor" title="Permanent link">&para;</a></h2>
 <ol>
@@ -4510,7 +4510,7 @@
 <ul>
 <li>New <code>&lt;component&gt;</code> entries should match the dependencies you changed and their transitive dependencies.</li>
 <li>A changed checksum for a version that did not change is a red flag. Do not commit it; investigate where the artifact came from.</li>
-<li>Old entries are not removed automatically. To prune them, move the file aside, regenerate it, and compare.</li>
+<li>Old entries are not removed automatically. To find them, copy the file aside, empty its <code>&lt;components&gt;</code> block (keep <code>&lt;configuration&gt;</code>), rerun the command, and compare the two files. Remove only the entries the change made unused, e.g. the previous Gradle version's Kotlin plugin. Other entries missing from the new file may be ones resolved only while a task runs, so keep them. Then rebuild and rerun the tests.</li>
 </ul>
 <div class="admonition warning">
 <p class="admonition-title">Never disable verification to unblock a build</p>
@@ -4851,6 +4851,7 @@
 <p>Upgrading Gradle keeps build performance, security, and deprecation coverage current. Wrapper‑based upgrades are low risk when validated systematically.</p>
 <h4 id="when-to-upgrade">When to Upgrade<a class="headerlink" href="#when-to-upgrade" title="Permanent link">&para;</a></h4>
 <ul>
+<li>Dependabot opened a <code>gradle-wrapper</code> PR (it checks for new Gradle versions weekly)</li>
 <li>New major or minor with performance improvements or important bug fixes</li>
 <li>Deprecation warnings appearing in current builds that will become errors next release</li>
 <li>Plugin ecosystem (e.g., Spring Boot plugin) now officially supports a newer Gradle baseline</li>
@@ -4863,60 +4864,54 @@
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox"/><span class="task-list-indicator"></span></label> Ensure CI images / dev container already have a compatible JDK (Gradle 9 requires Java 21+)</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox"/><span class="task-list-indicator"></span></label> No custom init scripts or build logic relying on removed APIs</li>
 </ul>
-<h4 id="upgrade-procedure-example-910">Upgrade Procedure (Example: 9.1.0)<a class="headerlink" href="#upgrade-procedure-example-910" title="Permanent link">&para;</a></h4>
+<h4 id="upgrade-procedure-example-993">Upgrade Procedure (Example: 9.9.3)<a class="headerlink" href="#upgrade-procedure-example-993" title="Permanent link">&para;</a></h4>
+<p>Dependabot checks for new Gradle versions every week and opens a <code>gradle-wrapper</code> PR. Its PR updates <code>gradle/wrapper/gradle-wrapper.properties</code> (including <code>distributionSha256Sum</code>), <code>gradle/wrapper/gradle-wrapper.jar</code> and <code>gradlew</code>. It can't update <code>gradle/verification-metadata.xml</code>, so the PR fails CI until you finish these steps on its branch. To upgrade without a Dependabot PR, see <a href="#changing-the-gradle-version-by-hand">Changing the Gradle Version by Hand</a>.</p>
 <ol>
-<li>Baseline build:
-   <div class="highlight"><pre><span></span><code>./gradlew<span class="w"> </span>clean<span class="w"> </span>build
+<li>Check out the Dependabot PR's branch:
+   <div class="highlight"><pre><span></span><code>gh<span class="w"> </span>pr<span class="w"> </span>checkout<span class="w"> </span>&lt;pr-number&gt;
 </code></pre></div></li>
-<li>Regenerate wrapper, pinning the distribution checksum published on the <a href="https://gradle.org/release-checksums/">Gradle release checksums</a> page (the <code>-bin.zip</code> "Binary-only" checksum):
-   <div class="highlight"><pre><span></span><code>./gradlew<span class="w"> </span>wrapper<span class="w"> </span>--gradle-version<span class="w"> </span><span class="m">9</span>.1.0<span class="w"> </span>--distribution-type<span class="w"> </span>bin<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--gradle-distribution-sha256-sum<span class="w"> </span>&lt;sha256-of-gradle-9.1.0-bin.zip&gt;
-</code></pre></div></li>
-<li>Inspect changes:<ul>
-<li><code>gradle/wrapper/gradle-wrapper.properties</code> updated (distributionUrl points to <code>gradle-9.1.0-bin.zip</code>, distributionSha256Sum matches the published checksum)</li>
-<li><code>gradlew</code> / <code>gradlew.bat</code> updated (commit them)</li>
-<li>Do not manually edit wrapper JAR/scripts; regenerate if unexpected</li>
-<li>If <code>gradle/wrapper/gradle-wrapper.jar</code> changed, commit it too. The <strong>Validate Gradle wrapper</strong> CI check fails unless the JAR matches an official Gradle release.</li>
+<li>Review the wrapper changes in the PR's diff:<ul>
+<li><code>distributionUrl</code> points to <code>gradle-9.9.3-bin.zip</code>.</li>
+<li><code>distributionSha256Sum</code> matches the <code>-bin.zip</code> ("Binary-only") checksum on the <a href="https://gradle.org/release-checksums/">Gradle release checksums</a> page.</li>
+<li><code>gradle-wrapper.jar</code> and <code>gradlew</code> changed too. Don't edit them by hand. The <strong>Validate Gradle wrapper</strong> CI check fails unless the JAR matches an official Gradle release.</li>
 </ul>
 </li>
+<li>If the PR adds <code>gradlew.bat</code>, delete it. The repo doesn't ship the Windows wrapper.
+   <div class="highlight"><pre><span></span><code>git<span class="w"> </span>rm<span class="w"> </span>gradlew.bat
+</code></pre></div></li>
 <li>
-<p>Verify version:</p>
+<p>Check the version:</p>
 <div class="highlight"><pre><span></span><code>./gradlew<span class="w"> </span>--version
 </code></pre></div>
-<p>Expected style of output:</p>
+<p>The output starts like this:</p>
 <div class="highlight"><pre><span></span><code><span class="go">------------------------------------------------------------</span>
-<span class="go">Gradle 9.1.0</span>
+<span class="go">Gradle 9.9.3</span>
 <span class="go">------------------------------------------------------------</span>
 
-<span class="go">Build time:    2025-09-18 13:05:56 UTC</span>
-<span class="go">Revision:      e45a8dbf2470c2e2474ccc25be9f49331406a07e</span>
+<span class="go">Build time:    2026-11-27 14:04:14 UTC</span>
+<span class="go">Revision:      0dd6ee0b627383856db81ba6635c3fc6718160ce</span>
 
-<span class="go">Kotlin:        2.2.0</span>
-<span class="go">Groovy:        4.0.28</span>
-<span class="go">Ant:           Apache Ant(TM) version 1.10.15 compiled on August 25 2024</span>
-<span class="go">Launcher JVM:  21.0.7 (Microsoft 21.0.7+6-LTS)</span>
-<span class="go">Daemon JVM:    /usr/local/sdkman/candidates/java/21.0.7-ms</span>
-<span class="go">OS:            Linux 6.1.148-173.267.amzn2023.x86_64 amd64</span>
+<span class="go">Kotlin:        2.4.21</span>
 </code></pre></div>
 </li>
 <li>
-<p>Record the checksums for the new Gradle version (see <a href="#dependency-verification">Dependency Verification</a>), then do a full rebuild to surface deprecations. Each Gradle version bundles its own versions of the <code>kotlin-dsl</code> and Kotlin plugins that <code>buildSrc</code> applies, so the build fails verification until the file lists them:
+<p>Record the checksums for the new Gradle version (see <a href="#dependency-verification">Dependency Verification</a>). Do this before any other Gradle command. Each Gradle version bundles its own <code>kotlin-dsl</code> and Kotlin plugins, which <code>buildSrc</code> applies, so every command fails verification until the file lists them.
    <div class="highlight"><pre><span></span><code>./gradlew<span class="w"> </span>--write-verification-metadata<span class="w"> </span>sha256<span class="w"> </span><span class="nb">help</span>
-./gradlew<span class="w"> </span>clean<span class="w"> </span>build
 </code></pre></div>
-   In the <code>gradle/verification-metadata.xml</code> diff, the new entries should be the <code>kotlin-dsl</code> and Kotlin plugin artifacts and their dependencies.</p>
+   In the <code>gradle/verification-metadata.xml</code> diff, the new entries should be the <code>kotlin-dsl</code> and Kotlin plugin artifacts and their dependencies. Prune the previous version's entries as described in <a href="#after-changing-dependencies">After Changing Dependencies</a>.</p>
 </li>
-<li>Validate multi‑project &amp; Docker image builds:
+<li>Build and test all Java projects, including the Docker images:
    <div class="highlight"><pre><span></span><code>nx<span class="w"> </span>run-many<span class="w"> </span>--target<span class="o">=</span>build,build-image<span class="w"> </span>--projects<span class="o">=</span>tag:language:java
-</code></pre></div></li>
-<li>Remove the Gradle wrapper for Windows:
-   <div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-fr<span class="w"> </span>gradlew.bat
-</code></pre></div></li>
-<li>Commit:
-   <div class="highlight"><pre><span></span><code>git<span class="w"> </span>add<span class="w"> </span>gradle/wrapper/gradle-wrapper.properties<span class="w"> </span>gradlew<span class="w"> </span>gradle/verification-metadata.xml
-git<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">&quot;build: upgrade to Gradle 9.1.0&quot;</span>
-</code></pre></div></li>
-<li>PR description should include:<ul>
+nx<span class="w"> </span>run-many<span class="w"> </span>--target<span class="o">=</span><span class="nb">test</span><span class="w"> </span>--projects<span class="o">=</span>tag:language:java
+</code></pre></div>
+   If a task fails with <code>Dependency verification failed</code>, rerun step 5 with that task instead of <code>help</code>.</li>
+<li>Commit and push to the PR's branch:
+   <div class="highlight"><pre><span></span><code>git<span class="w"> </span>add<span class="w"> </span>gradle/verification-metadata.xml
+git<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">&quot;build(sage-monorepo): record checksums for Gradle 9.9.3&quot;</span>
+git<span class="w"> </span>push
+</code></pre></div>
+   Don't comment <code>@dependabot recreate</code> afterwards. It rebuilds the PR and drops your commit.</li>
+<li>Update the PR title to the repo's <code>type(scope): summary (TICKET-ID)</code> format. Its description should include:<ul>
 <li>Release notes link</li>
 <li>Summary of any new deprecation warnings (or none)</li>
 <li>Confirmation of successful full + Docker image builds</li>
@@ -4930,14 +4925,16 @@ git<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </sp
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox"/><span class="task-list-indicator"></span></label> (If using scans) No major regression in configuration time</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox"/><span class="task-list-indicator"></span></label> Team notified to clear local caches only if necessary</li>
 </ul>
-<h4 id="rollback">Rollback<a class="headerlink" href="#rollback" title="Permanent link">&para;</a></h4>
-<p>If a blocking issue appears:</p>
-<div class="highlight"><pre><span></span><code>./gradlew<span class="w"> </span>wrapper<span class="w"> </span>--gradle-version<span class="w"> </span>&lt;previous-version&gt;<span class="w"> </span>--distribution-type<span class="w"> </span>bin<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--gradle-distribution-sha256-sum<span class="w"> </span>&lt;sha256-of-previous-version-bin.zip&gt;
+<h4 id="changing-the-gradle-version-by-hand">Changing the Gradle Version by Hand<a class="headerlink" href="#changing-the-gradle-version-by-hand" title="Permanent link">&para;</a></h4>
+<p>Use this to upgrade without a Dependabot PR, or to roll back a blocking regression. Run the <code>wrapper</code> task twice. The first run, on the current version, updates <code>gradle-wrapper.properties</code>. The second run, on the new version, updates <code>gradle-wrapper.jar</code> and <code>gradlew</code> to that version's copies. Record the checksums between the two runs, since the second run fails verification until the file lists the new version's Kotlin plugins.</p>
+<div class="highlight"><pre><span></span><code>./gradlew<span class="w"> </span>wrapper<span class="w"> </span>--gradle-version<span class="w"> </span>&lt;version&gt;<span class="w"> </span>--distribution-type<span class="w"> </span>bin<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--gradle-distribution-sha256-sum<span class="w"> </span>&lt;sha256-of-gradle-&lt;version&gt;-bin.zip&gt;
 ./gradlew<span class="w"> </span>--write-verification-metadata<span class="w"> </span>sha256<span class="w"> </span><span class="nb">help</span>
-git<span class="w"> </span>add<span class="w"> </span>gradle/wrapper/gradle-wrapper.properties<span class="w"> </span>gradlew<span class="w"> </span>gradlew.bat<span class="w"> </span>gradle/verification-metadata.xml
-git<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">&quot;revert: downgrade Gradle to &lt;previous-version&gt; (regression)&quot;</span>
+./gradlew<span class="w"> </span>wrapper<span class="w"> </span>--gradle-version<span class="w"> </span>&lt;version&gt;<span class="w"> </span>--distribution-type<span class="w"> </span>bin<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--gradle-distribution-sha256-sum<span class="w"> </span>&lt;sha256-of-gradle-&lt;version&gt;-bin.zip&gt;
+rm<span class="w"> </span>-f<span class="w"> </span>gradlew.bat
 </code></pre></div>
+<p>Then continue from step 4 of the <a href="#upgrade-procedure-example-993">Upgrade Procedure</a>, and commit <code>gradle/wrapper/</code>, <code>gradlew</code> and <code>gradle/verification-metadata.xml</code> together.</p>
 <div class="admonition warning">
 <p class="admonition-title">Plugin Compatibility</p>
 <p>Confirm critical plugins (Spring Boot, Spotless, Jacoco, Testcontainers, publishing) list the new Gradle version in their matrix. Upgrade lagging plugins first.</p>
