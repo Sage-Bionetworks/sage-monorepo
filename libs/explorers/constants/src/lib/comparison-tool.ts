@@ -5,6 +5,7 @@ export const RESERVED_COMPARISON_TOOL_QUERY_PARAM_KEYS = new Set([
   'categories',
   'sortFields',
   'sortOrders',
+  'selected',
 ]);
 
 /**

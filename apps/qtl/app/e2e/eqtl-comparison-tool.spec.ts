@@ -10,6 +10,7 @@ import {
   getPinnedTable,
   getQueryParamsFromRecords,
   getRowByName,
+  getSelectedRowQueryParam,
   getSelectedRows,
   getUnpinnedTable,
   hoverRowByName,
@@ -36,6 +37,7 @@ import {
   toggleFilterPanel,
   unPinByName,
 } from '@sagebionetworks/explorers/testing/e2e';
+import type { Eqtl } from '@sagebionetworks/qtl/api-client';
 import { EQTL_CT_PATH, fetchEqtls, navigateToEqtlComparison } from './helpers/comparison-tool';
 
 const CELL_CLASS_FILTER = {
@@ -134,7 +136,8 @@ test.describe('eQTL comparison tool', () => {
   test('is reachable from the header navigation', async ({ page }) => {
     await page.goto('/');
     await navigateToEqtlComparison(page, true, 'link');
-    await expect(page).toHaveURL(EQTL_CT_PATH);
+    // The query string holds the selected row, which depends on the data
+    await expect(page).toHaveURL((url) => url.pathname === EQTL_CT_PATH);
   });
 
   test('loads the results sorted by adjusted p-value, ascending', async ({ page }) => {
@@ -532,6 +535,83 @@ test.describe('eQTL comparison tool', () => {
       await expectSelectedRow(page, fourth.composite_id);
 
       expect(eqtlsRequests).toBe(0);
+    });
+  });
+
+  test.describe('selected row in the URL', () => {
+    // The sidebar's chiclet list, named by SIDEBAR_CHICLET_LIST_ARIA_LABEL in the eQTL CT sidebar
+    const SIDEBAR_CHICLET_LIST_NAME = 'Selected eQTL';
+
+    const expectSelectedParam = (page: Page, rowId: string) =>
+      expect.poll(() => getSelectedRowQueryParam(page.url())).toBe(rowId);
+
+    const expectSidebarShows = async (page: Page, eqtl: Eqtl) => {
+      const chiclets = page.getByRole('list', { name: SIDEBAR_CHICLET_LIST_NAME });
+      await expect(chiclets).toContainText(eqtl.variant);
+      await expect(chiclets).toContainText(eqtl.gene_symbol);
+    };
+
+    const openWithParams = (page: Page, records: Record<string, string[]>) =>
+      navigateToEqtlComparison(page, true, 'url', getQueryParamsFromRecords(records));
+
+    test('the first result is written to the URL on load', async ({ page }) => {
+      const [first] = await fetchFirstPage(page);
+
+      await navigateToEqtlComparison(page, true);
+
+      await expectSelectedParam(page, first.composite_id);
+    });
+
+    test('clicking a result writes it to the URL', async ({ page }) => {
+      const [, second] = await fetchFirstPage(page);
+
+      await navigateToEqtlComparison(page, true);
+      await clickRowByName(getUnpinnedTable(page), page, second.composite_id);
+
+      await expectSelectedParam(page, second.composite_id);
+    });
+
+    test('a URL naming a result selects it and shows it in the sidebar', async ({ page }) => {
+      const [, , third] = await fetchFirstPage(page);
+
+      await openWithParams(page, { selected: [third.composite_id] });
+
+      await expectSelectedRow(page, third.composite_id);
+      await expectSidebarShows(page, third);
+    });
+
+    test('a URL naming a result on another page keeps it selected and shows it in the sidebar', async ({
+      page,
+    }) => {
+      const offPage = (await fetchEqtls(page))[DEFAULT_PAGE_SIZE + 2];
+
+      await openWithParams(page, { selected: [offPage.composite_id] });
+
+      await expectSidebarShows(page, offPage);
+      await expect(getSelectedRows(page)).toHaveCount(0);
+      await expectSelectedParam(page, offPage.composite_id);
+    });
+
+    test('a URL naming a result its filter excludes selects the first result', async ({ page }) => {
+      const astrocyte = await findAstrocyteNotSelectedByDefault(page);
+      const [firstExcitatory] = await fetchEqtlsInCellClass(page, EXCITATORY_NEURON_CELL_CLASS);
+
+      await openWithParams(page, {
+        selected: [astrocyte.composite_id],
+        [CELL_CLASS_FILTER.queryParamKey]: [EXCITATORY_NEURON_CELL_CLASS],
+      });
+
+      await expectSelectedRow(page, firstExcitatory.composite_id);
+      await expectSelectedParam(page, firstExcitatory.composite_id);
+    });
+
+    test('a URL with a malformed row id selects the first result', async ({ page }) => {
+      const [first] = await fetchFirstPage(page);
+
+      await openWithParams(page, { selected: ['not-a-row'] });
+
+      await expectSelectedRow(page, first.composite_id);
+      await expectSelectedParam(page, first.composite_id);
     });
   });
 

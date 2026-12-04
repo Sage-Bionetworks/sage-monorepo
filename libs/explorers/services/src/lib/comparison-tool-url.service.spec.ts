@@ -111,6 +111,27 @@ describe('ComparisonToolUrlService', () => {
     expect(mockRouter.navigate).not.toHaveBeenCalled();
   });
 
+  describe('selected row', () => {
+    it('should navigate when only the selected row differs from the URL', () => {
+      mockActivatedRoute.snapshot = { queryParams: { selected: 'row1' } } as any;
+
+      service.syncToUrl({ selectedRowId: 'row2' });
+
+      expect(mockRouter.navigate).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({ queryParams: expect.objectContaining({ selected: 'row2' }) }),
+      );
+    });
+
+    it('should skip navigation when the selected row matches the URL', () => {
+      mockActivatedRoute.snapshot = { queryParams: { selected: 'row1' } } as any;
+
+      service.syncToUrl({ selectedRowId: 'row1' });
+
+      expect(mockRouter.navigate).not.toHaveBeenCalled();
+    });
+  });
+
   describe('categories', () => {
     it('should serialize categories', () => {
       service.syncToUrl({ categories: ['Cat1', 'Cat2', 'Cat3'] });

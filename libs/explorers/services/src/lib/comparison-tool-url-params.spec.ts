@@ -4,6 +4,7 @@ import { ComparisonToolUrlParams } from '@sagebionetworks/explorers/models';
 import {
   deserializeComparisonToolUrlParams,
   INVALID_SORT_ORDERS_MESSAGE,
+  MULTIPLE_SELECTED_ROWS_MESSAGE,
   serializeComparisonToolUrlParams,
 } from './comparison-tool-url-params';
 
@@ -30,6 +31,7 @@ describe('deserializeComparisonToolUrlParams', () => {
         pinned: WHITESPACE_ONLY_VALUE,
         sortFields: EMPTY_VALUE,
         sortOrders: EMPTY_VALUE,
+        selected: WHITESPACE_ONLY_VALUE,
         models: EMPTY_VALUE,
       }),
     ).toEqual(EXPECTED_STATE);
@@ -53,15 +55,46 @@ describe('deserializeComparisonToolUrlParams', () => {
     });
   });
 
-  it('should return every query param except categories, pinned, sortFields and sortOrders as a filter selection', () => {
+  it('should return every query param except categories, pinned, sortFields, sortOrders and selected as a filter selection', () => {
     const { filterSelections } = deserializeComparisonToolUrlParams({
       categories: 'RNA - DIFFERENTIAL EXPRESSION',
+      selected: 'ENSG1~APOE4~Female',
       models: 'APOE4,3xTg-AD',
       sex: 'Female',
     });
 
     // categories is a comparison tool param, so it is not returned as a filter.
     expect(filterSelections).toEqual({ models: ['APOE4', '3xTg-AD'], sex: ['Female'] });
+  });
+
+  describe('selected row', () => {
+    it('should read the selected row id, decoded', () => {
+      expect(
+        deserializeComparisonToolUrlParams({ selected: 'rs2120461~ENSG00000142599~astro' }),
+      ).toEqual({ selectedRowId: 'rs2120461~ENSG00000142599~astro' });
+      expect(deserializeComparisonToolUrlParams({ selected: 'APOE4%2C3xTg-AD' })).toEqual({
+        selectedRowId: 'APOE4,3xTg-AD',
+      });
+    });
+
+    it('should use the first row id and warn when the selected param lists several', () => {
+      const logger = { warn: jest.fn() };
+
+      expect(deserializeComparisonToolUrlParams({ selected: 'row1,row2' }, logger)).toEqual({
+        selectedRowId: 'row1',
+      });
+      expect(logger.warn).toHaveBeenCalledWith(MULTIPLE_SELECTED_ROWS_MESSAGE, {
+        selected: 'row1,row2',
+      });
+    });
+
+    it('should not warn for a single selected row id', () => {
+      const logger = { warn: jest.fn() };
+
+      deserializeComparisonToolUrlParams({ selected: 'row1' }, logger);
+
+      expect(logger.warn).not.toHaveBeenCalled();
+    });
   });
 
   describe('sort orders', () => {
@@ -162,6 +195,7 @@ describe('deserializeComparisonToolUrlParams', () => {
       sortFields: ['4 months'],
       sortOrders: [-1],
       filterSelections: { models: ['APOE4/Trem2*R47H'] },
+      selectedRowId: 'ENSG1~APOE4~Female',
     };
 
     expect(deserializeComparisonToolUrlParams(serialize(state))).toEqual(state);
@@ -191,6 +225,10 @@ describe('serializeComparisonToolUrlParams', () => {
     });
   });
 
+  it('should URL-encode the selected row id as a single value', () => {
+    expect(serialize({ selectedRowId: 'APOE4,3xTg-AD' })).toEqual({ selected: 'APOE4%2C3xTg-AD' });
+  });
+
   it('should only return query params for the values set in the state', () => {
     // Params not returned are left as they are in the URL.
     expect(serialize({ sortFields: ['gene_symbol'] })).toEqual({ sortFields: 'gene_symbol' });
@@ -198,10 +236,13 @@ describe('serializeComparisonToolUrlParams', () => {
 
   it('should remove a param from the URL when its value in the state is null', () => {
     // The router removes a query param whose value is null.
-    expect(serialize({ categories: null, pinnedItems: null, sortOrders: null })).toEqual({
+    expect(
+      serialize({ categories: null, pinnedItems: null, sortOrders: null, selectedRowId: null }),
+    ).toEqual({
       categories: null,
       pinned: null,
       sortOrders: null,
+      selected: null,
     });
   });
 

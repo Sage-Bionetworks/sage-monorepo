@@ -1,8 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
+import { ComparisonToolUrlParams } from '@sagebionetworks/explorers/models';
 import {
   ComparisonToolService,
+  ComparisonToolUrlService,
   DEFAULT_PAGE_SIZE,
   PlatformService,
   provideComparisonToolFilterService,
@@ -27,7 +29,7 @@ import {
 import { eqtlMock, eqtlPhenotypeMock } from '@sagebionetworks/qtl/testing';
 import { render, screen, within } from '@testing-library/angular';
 import { MessageService } from 'primeng/api';
-import { of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import {
   SIDEBAR_CHICLET_LIST_ARIA_LABEL,
   SIDEBAR_TABS,
@@ -94,7 +96,15 @@ async function setup(page: EqtlsPage = mockPage([])) {
   );
   const comparisonToolService = fixture.debugElement.injector.get(EqtlComparisonToolService);
   const eqtlService = fixture.debugElement.injector.get(EqtlService);
-  return { component, fixture, comparisonToolConfigService, comparisonToolService, eqtlService };
+  const urlService = fixture.debugElement.injector.get(ComparisonToolUrlService);
+  return {
+    component,
+    fixture,
+    comparisonToolConfigService,
+    comparisonToolService,
+    eqtlService,
+    urlService,
+  };
 }
 
 describe('EqtlComparisonToolComponent', () => {
@@ -242,6 +252,42 @@ describe('EqtlComparisonToolComponent', () => {
       component.getUnpinnedData(mockEmptyComparisonToolQuery);
 
       expect(comparisonToolService.selectedRowId()).toBe(newResult.composite_id);
+    });
+
+    describe('named by the URL', () => {
+      const offPageEqtl: Eqtl = { ...eqtlMock, composite_id: 'rs2120461~ENSG00000142599~astro2' };
+
+      const openUrlNaming = async (eqtl: Eqtl) => {
+        const result = await setup(mockPage([eqtlMock, otherEqtl]));
+        (result.eqtlService.getEqtls as jest.Mock).mockReturnValue(of(mockPage([eqtl])));
+        (result.urlService.params$ as BehaviorSubject<ComparisonToolUrlParams>).next({
+          selectedRowId: eqtl.composite_id,
+        });
+        // The lookup starts from an effect, on the next change detection
+        result.fixture.detectChanges();
+        await result.fixture.whenStable();
+        return result;
+      };
+
+      it('should fetch that one eQTL under the current filters', async () => {
+        const { eqtlService } = await openUrlNaming(offPageEqtl);
+
+        expect(jest.mocked(eqtlService.getEqtls).mock.lastCall?.[0]).toEqual(
+          expect.objectContaining({
+            items: [offPageEqtl.composite_id],
+            itemFilterType: ItemFilterTypeQuery.Include,
+            pageNumber: 0,
+            pageSize: 1,
+          }),
+        );
+      });
+
+      it('should select the fetched eQTL even when it is not on the loaded page', async () => {
+        const { comparisonToolService } = await openUrlNaming(offPageEqtl);
+
+        expect(comparisonToolService.selectedRowId()).toBe(offPageEqtl.composite_id);
+        expect(comparisonToolService.selectedRow()).toEqual(offPageEqtl);
+      });
     });
 
     it('should not send the selected row with the Pin All query', async () => {
