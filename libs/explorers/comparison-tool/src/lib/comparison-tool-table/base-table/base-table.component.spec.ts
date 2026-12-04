@@ -286,6 +286,19 @@ describe('BaseTableComponent', () => {
       expect(service.hoveredRowId()).toBeNull();
     });
 
+    it.each([
+      [true, 'has'],
+      [false, 'does not have'],
+    ])('with rowSelectionEnabled=%s, each row %s the selectable class', async (enabled) => {
+      const { nativeElement } = await setup({ rowSelectionEnabled: enabled, rowIdDataKey: '_id' });
+
+      const rows = Array.from(nativeElement.querySelectorAll('tbody tr'));
+      expect(rows.length).toBeGreaterThan(0);
+      for (const row of rows) {
+        expect(row.classList.contains('selectable')).toBe(enabled);
+      }
+    });
+
     it('.selected class appears on the correct row', async () => {
       const { fixture, service, nativeElement } = await setup({
         rowSelectionEnabled: true,
