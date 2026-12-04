@@ -2623,6 +2623,26 @@ describe('ComparisonToolService', () => {
           expect(lastSelectedParam()).toEqual('row-1');
         }));
 
+        it("should not report the URL's pinned row missing before the pinned rows land", fakeAsync(() => {
+          const loggerErrorSpy = jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+          connectWithUrl({ pinnedItems: ['row-2'], selectedRowId: 'row-2' });
+          // Before the table's first fetches start
+          tick();
+          const pinnedRows$ = new Subject<ComparisonToolFetchResult<Row>>();
+          service.fetchPinned(pinnedRows$);
+          showResults(['row-1']);
+
+          pinnedRows$.next({ data: [{ _id: 'row-2' }], totalCount: 1 });
+          pinnedRows$.complete();
+          tick();
+
+          expect(service.selectedRow()).toEqual({ _id: 'row-2' });
+          expect(loggerErrorSpy).not.toHaveBeenCalledWith(
+            SELECTED_ROW_NOT_FOUND_MESSAGE,
+            expect.anything(),
+          );
+        }));
+
         it("should keep the URL's row selected when the URL also pins it", fakeAsync(() => {
           connectWithUrl({ pinnedItems: ['row-2'], selectedRowId: 'row-2' });
           service.fetchPinned(of({ data: [{ _id: 'row-2' }], totalCount: 1 }));

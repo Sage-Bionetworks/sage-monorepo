@@ -631,6 +631,8 @@ export class ComparisonToolService<T> {
       const selectedRowId = this.selectedRowIdSignal();
       if (selectedRowId === null || this.selectedRowSignal()) return;
       if (selectedRowId === this.pendingSelectedRowIdSignal()) return;
+      // A row a URL names, pinned or not, arrives with the table's first fetches.
+      if (!this.hasCompletedUnpinnedFetch() || this.isLoadingTableData()) return;
       this.logger.error(SELECTED_ROW_NOT_FOUND_MESSAGE, { data: { selectedRowId } });
     });
 
