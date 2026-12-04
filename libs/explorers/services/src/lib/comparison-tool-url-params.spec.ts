@@ -4,6 +4,7 @@ import { ComparisonToolUrlParams } from '@sagebionetworks/explorers/models';
 import {
   deserializeComparisonToolUrlParams,
   INVALID_SORT_ORDERS_MESSAGE,
+  MULTIPLE_SELECTED_ROWS_MESSAGE,
   serializeComparisonToolUrlParams,
 } from './comparison-tool-url-params';
 
@@ -76,10 +77,23 @@ describe('deserializeComparisonToolUrlParams', () => {
       });
     });
 
-    it('should use the first row id when the selected param lists several', () => {
-      expect(deserializeComparisonToolUrlParams({ selected: 'row1,row2' })).toEqual({
+    it('should use the first row id and warn when the selected param lists several', () => {
+      const logger = { warn: jest.fn() };
+
+      expect(deserializeComparisonToolUrlParams({ selected: 'row1,row2' }, logger)).toEqual({
         selectedRowId: 'row1',
       });
+      expect(logger.warn).toHaveBeenCalledWith(MULTIPLE_SELECTED_ROWS_MESSAGE, {
+        selected: 'row1,row2',
+      });
+    });
+
+    it('should not warn for a single selected row id', () => {
+      const logger = { warn: jest.fn() };
+
+      deserializeComparisonToolUrlParams({ selected: 'row1' }, logger);
+
+      expect(logger.warn).not.toHaveBeenCalled();
     });
   });
 

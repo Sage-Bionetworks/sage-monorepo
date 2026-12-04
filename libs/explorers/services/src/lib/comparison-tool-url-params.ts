@@ -11,6 +11,7 @@ import {
 import { Logger } from '@sagebionetworks/web-shared/angular/logger';
 
 export const INVALID_SORT_ORDERS_MESSAGE = 'sort orders do not match sort fields';
+export const MULTIPLE_SELECTED_ROWS_MESSAGE = 'selected names more than one row';
 
 /**
  * Pass `logger` to report URL params the comparison tool never writes itself, such as sort orders
@@ -55,9 +56,15 @@ export function deserializeComparisonToolUrlParams(
     });
   }
 
-  const [selectedRowId] = parseCommaSeparatedQueryParam(params['selected']);
-  if (selectedRowId) {
-    result.selectedRowId = selectedRowId;
+  const selectedRowIds = parseCommaSeparatedQueryParam(params['selected']);
+  if (selectedRowIds.length > 0) {
+    result.selectedRowId = selectedRowIds[0];
+  }
+
+  // The tool writes one row id, so a list means the URL was edited or built elsewhere. Only the
+  // first row is selected.
+  if (selectedRowIds.length > 1) {
+    logger?.warn(MULTIPLE_SELECTED_ROWS_MESSAGE, { selected: params['selected'] });
   }
 
   const filterSelections = deserializeFilterSelections(params);
