@@ -263,6 +263,9 @@ describe('EqtlComparisonToolComponent', () => {
         (result.urlService.params$ as BehaviorSubject<ComparisonToolUrlParams>).next({
           selectedRowId: eqtl.composite_id,
         });
+        // The lookup starts from an effect, on the next change detection
+        result.fixture.detectChanges();
+        await result.fixture.whenStable();
         return result;
       };
 

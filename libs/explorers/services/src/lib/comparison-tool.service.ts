@@ -262,6 +262,7 @@ export class ComparisonToolService<T> {
   // A selected row a URL named, while it's being fetched to check that it's still in the results.
   private readonly pendingSelectedRowIdSignal = signal<string | null>(null);
   private readonly fetchedSelectedRowSignal = signal<T | undefined>(undefined);
+  private readonly selectedRowLookup$ = new Subject<{ id: string; query: ComparisonToolQuery }>();
   private readonly hoveredRowIdSignal = signal<string | null>(null);
   // Falls back to the row a URL named, fetched by id, and then to the last matching row, since a sort
   // or page change can move the selected row off the rows on screen without deselecting it.
@@ -619,6 +620,36 @@ export class ComparisonToolService<T> {
         this.applyPinnedData(data as T[], identity, dropdownSelection, requestedPins),
       () => this.applyPinnedFetchFailure(),
     );
+
+    // switchMap cancels a lookup that a newer one supersedes, so only the latest answer applies.
+    this.selectedRowLookup$
+      .pipe(
+        switchMap(({ id, query }) =>
+          (this.selectedRowFetch?.(query, id) ?? EMPTY).pipe(
+            map((row) => ({ id, row })),
+            catchError((error) => {
+              reportHttpError(this.logger, SELECTED_ROW_FETCH_ERROR_MESSAGE, {
+                error,
+                level: HttpErrorReportLevelEnum.Warn,
+                tags: this.failureTags(),
+              });
+              return of({ id, row: undefined });
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(({ id, row }) => this.applySelectedRowFetch(id, row));
+
+    // Asks again whenever the query changes while the row is pending, so a filter change in that
+    // window is answered under the new filters rather than by a lookup made under the old ones.
+    effect(() => {
+      const id = this.pendingSelectedRowIdSignal();
+      const query = this.query();
+      if (id !== null) {
+        this.selectedRowLookup$.next({ id, query });
+      }
+    });
 
     effect(() => {
       if (this.isLoadingTableData()) return;
@@ -1476,19 +1507,6 @@ export class ComparisonToolService<T> {
     if (id === null || this.isPinned(id) || !this.selectedRowFetch) return;
 
     this.pendingSelectedRowIdSignal.set(id);
-    this.selectedRowFetch(this.query(), id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (row) => this.applySelectedRowFetch(id, row),
-        error: (error) => {
-          reportHttpError(this.logger, SELECTED_ROW_FETCH_ERROR_MESSAGE, {
-            error,
-            level: HttpErrorReportLevelEnum.Warn,
-            tags: this.failureTags(),
-          });
-          this.applySelectedRowFetch(id, undefined);
-        },
-      });
   }
 
   // An answer about a row that's no longer selected, after a click or another URL change, is ignored.

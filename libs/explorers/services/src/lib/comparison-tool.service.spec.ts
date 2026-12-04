@@ -20,7 +20,7 @@ import {
   mockComparisonToolDataConfigWithDropdowns,
 } from '@sagebionetworks/explorers/testing';
 import * as Sentry from '@sentry/angular';
-import { MessageService } from 'primeng/api';
+import { MessageService, SortMeta } from 'primeng/api';
 import { BehaviorSubject, defer, EMPTY, Observable, of, Subject, throwError } from 'rxjs';
 import { AppStorageService } from './app-storage.service';
 import { deserializeComparisonToolUrlParams } from './comparison-tool-url-params';
@@ -2741,6 +2741,7 @@ describe('ComparisonToolService', () => {
           it('should leave the row out of the results request until the fetch answers', fakeAsync(() => {
             const fetchedRow$ = new Subject<Row | undefined>();
             connectWithFetch({ selectedRowId: 'row-30' }, () => fetchedRow$);
+            tick();
 
             expect(service.selectedRowIdForUnpinnedFetch()).toBeNull();
 
@@ -2782,6 +2783,57 @@ describe('ComparisonToolService', () => {
             tick();
 
             expect(service.selectedRowId()).toBe('new-1');
+          }));
+
+          // A lookup that records whether it was cancelled, the way an HTTP request is aborted
+          const trackedLookup = () => {
+            const lookups: { id: string; query: ComparisonToolQuery; cancelled: boolean }[] = [];
+            const fetch: SelectedRowFetch<Row> = (query, id) =>
+              new Observable<Row | undefined>(() => {
+                const lookup = { id, query, cancelled: false };
+                lookups.push(lookup);
+                return () => (lookup.cancelled = true);
+              });
+            return { fetch, lookups };
+          };
+
+          it('should cancel a lookup that a newer one supersedes', fakeAsync(() => {
+            const { fetch, lookups } = trackedLookup();
+            connectWithFetch({ selectedRowId: 'row-30' }, fetch);
+            tick();
+
+            paramsSubject.next({ selectedRowId: 'row-31' });
+            tick();
+
+            expect(lookups.map(({ id, cancelled }) => ({ id, cancelled }))).toEqual([
+              { id: 'row-30', cancelled: true },
+              { id: 'row-31', cancelled: false },
+            ]);
+          }));
+
+          it('should look the row up again under the new query when it changes while pending', fakeAsync(() => {
+            const { fetch, lookups } = trackedLookup();
+            connectWithFetch({ selectedRowId: 'row-30' }, fetch);
+            tick();
+            const newSort: SortMeta[] = [{ field: 'name', order: -1 }];
+
+            service.setSort(newSort);
+            tick();
+
+            expect(lookups).toHaveLength(2);
+            expect(lookups[0].cancelled).toBe(true);
+            expect(lookups[1].query.multiSortMeta).toEqual(newSort);
+          }));
+
+          it('should not look the row up again once the lookup has answered', fakeAsync(() => {
+            const selectedRowFetch = jest.fn(() => of(row('row-30')));
+            connectWithFetch({ selectedRowId: 'row-30' }, selectedRowFetch);
+            tick();
+
+            service.setSort([{ field: 'name', order: -1 }]);
+            tick();
+
+            expect(selectedRowFetch).toHaveBeenCalledTimes(1);
           }));
 
           it('should ignore an answer about a row that is no longer selected', fakeAsync(() => {
