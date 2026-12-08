@@ -561,6 +561,30 @@ test.describe('eQTL comparison tool', () => {
       await expectSelectedParam(page, second.composite_id);
     });
 
+    test('clicking a result writes it to the URL without scrolling the page', async ({ page }) => {
+      const lastOnPage = (await fetchFirstPage(page)).at(-1) as Eqtl;
+
+      await navigateToEqtlComparison(page, true);
+      // Stays clear of the bottom, where the page can get shorter as the sidebar updates
+      await page.evaluate(() =>
+        window.scrollTo(0, (document.documentElement.scrollHeight - window.innerHeight) / 2),
+      );
+      const scrolledY = await page.evaluate(() => window.scrollY);
+      expect(scrolledY).toBeGreaterThan(0);
+
+      await clickRowByName(getUnpinnedTable(page), page, lastOnPage.composite_id);
+      await expectSelectedParam(page, lastOnPage.composite_id);
+
+      // The router scrolls in the frame after a navigation ends, so read the position after it
+      const scrollYAfterNavigation = await page.evaluate(
+        () =>
+          new Promise<number>((resolve) =>
+            requestAnimationFrame(() => setTimeout(() => resolve(window.scrollY))),
+          ),
+      );
+      expect(scrollYAfterNavigation).toBe(scrolledY);
+    });
+
     test('a URL naming a result selects it and shows it in the sidebar', async ({ page }) => {
       const [, , third] = await fetchFirstPage(page);
 
