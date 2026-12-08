@@ -1,7 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
-import { TABLE_DATA_LOADING_MESSAGE } from '@sagebionetworks/explorers/constants';
+import {
+  getShareUrlTooltip,
+  TABLE_DATA_LOADING_MESSAGE,
+} from '@sagebionetworks/explorers/constants';
 import {
   ComparisonToolService,
   ComparisonToolServiceOptions,
@@ -31,7 +34,7 @@ async function setup(ctOptions: ComparisonToolServiceOptions = {}) {
     ctService.fetchUnpinned(NEVER);
     component.fixture.detectChanges();
   };
-  return { startLoadingTableData };
+  return { ctService, startLoadingTableData };
 }
 
 const getShareUrlButton = () => screen.getByRole('button', { name: 'Share URL' });
@@ -58,6 +61,20 @@ describe('ComparisonToolShareURLButtonComponent', () => {
       expect(screen.getByRole('tooltip', { name: TABLE_DATA_LOADING_MESSAGE })).toBeVisible();
     });
   });
+
+  it.each([true, false])(
+    'with rowSelectionEnabled=%s, should describe what the URL captures',
+    async (rowSelectionEnabled) => {
+      const user = userEvent.setup();
+      const { ctService } = await setup({ viewConfig: { rowSelectionEnabled } });
+      await user.hover(getShareUrlButton());
+
+      const tooltip = getShareUrlTooltip(rowSelectionEnabled, ctService.nouns());
+      await waitFor(() => {
+        expect(screen.getByRole('tooltip', { name: tooltip })).toBeVisible();
+      });
+    },
+  );
 
   it('should be disabled when the pinned rows failed to load, so it cannot share a URL missing the pins', async () => {
     await setup({ pinnedItems: ['a', 'b'], pinnedFetchFails: true });

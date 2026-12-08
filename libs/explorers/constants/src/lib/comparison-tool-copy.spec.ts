@@ -590,20 +590,26 @@ describe('comparison tool copy', () => {
 
   describe('getShareUrlTooltip', () => {
     it('should fall back to results', () => {
-      expect(getShareUrlTooltip(NO_NOUNS)).toBe(
+      expect(getShareUrlTooltip(false, NO_NOUNS)).toBe(
         "Copy the URL to capture the table's current filtering, sorting, and pinned results",
       );
     });
 
     it('should use the view noun', () => {
-      expect(getShareUrlTooltip(STANDARD_NOUNS)).toBe(
+      expect(getShareUrlTooltip(false, STANDARD_NOUNS)).toBe(
         "Copy the URL to capture the table's current filtering, sorting, and pinned models",
       );
     });
 
     it('should use the view noun in a child view', () => {
-      expect(getShareUrlTooltip(CHILD_NOUNS)).toBe(
+      expect(getShareUrlTooltip(false, CHILD_NOUNS)).toBe(
         "Copy the URL to capture the table's current filtering, sorting, and pinned children",
+      );
+    });
+
+    it('should name the row selection when rows can be selected', () => {
+      expect(getShareUrlTooltip(true, NO_NOUNS)).toBe(
+        "Copy the URL to capture the table's current row selection, filtering, sorting, and pinned results",
       );
     });
   });
