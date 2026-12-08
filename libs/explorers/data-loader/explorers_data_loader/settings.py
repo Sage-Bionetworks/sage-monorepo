@@ -7,6 +7,11 @@ LOAD_TEAM_IMAGES_ENV = "LOAD_TEAM_IMAGES"
 
 BOOLEAN_ENV_VALUES = {"true": True, "false": False}
 
+# TODO(EX-347): drop once every explorer runs DocumentDB 8.0.2 or later.
+# DocumentDB only supports retryable writes from engine 8.0.2, and MongoDB
+# clients turn them on by default, so writes fail on older engines without this
+RETRY_WRITES_OFF = "retryWrites=false"
+
 
 def read_required_env(*names: str) -> dict[str, str]:
     """Read environment variables, failing with every missing name at once"""
@@ -42,11 +47,15 @@ class DatabaseSettings:
 
     @property
     def client_uri(self) -> str:
-        return f"mongodb://{self.user}:{self.password}@{self.host}:{self.port}"
+        return f"{self._server_uri}/?{RETRY_WRITES_OFF}"
 
     @property
     def import_uri(self) -> str:
-        return f"{self.client_uri}/{self.name}?authSource=admin"
+        return f"{self._server_uri}/{self.name}?authSource=admin&{RETRY_WRITES_OFF}"
+
+    @property
+    def _server_uri(self) -> str:
+        return f"mongodb://{self.user}:{self.password}@{self.host}:{self.port}"
 
 
 @dataclass(frozen=True)
