@@ -47,13 +47,14 @@ runs:
     # Nx builds the Gradle project graph in every job, so without this cache each job downloads the
     # buildSrc plugins, and parallel jobs get rate limited (HTTP 429).
     # Only modules-2 (downloaded dependencies) is cached. gradle/verification-metadata.xml re-checks
-    # its jars and POMs on every build, but not its binary metadata (metadata-2.*), and restoring a
+    # the jars and POMs a build uses, but not the binary metadata (metadata-2.*), and restoring a
     # cache can write files outside the cached folder. So the cache is only as trustworthy as the
     # job that saved it, which is why only one trusted job saves it.
     # 'read-only-exact' skips the fallback to an older cache, so after a change to the Gradle files,
-    # Gradle runs from an empty cache, like in the release job. A restored cache would hide a checksum
-    # missing from gradle/verification-metadata.xml: Gradle reuses the metadata it already has, so it
-    # skips some POMs that an empty cache downloads and checks, such as the BOMs of replaced versions.
+    # Gradle runs from an empty cache, like in the release job. A restored cache would hide a
+    # checksum missing from gradle/verification-metadata.xml. When Gradle parses a POM, it reads
+    # the POM's parent POMs and imported BOMs, but the parsed result it caches does not always list
+    # them, so a build with a restored cache skips files that an empty-cache build reads and checks.
     # The unpacked wrapper distribution (checksum-checked only on download) and Gradle's derived
     # caches (compiled scripts, transformed jars) are never verified, so every job rebuilds them.
     # The paths match the contents of modules-2, not the folder itself: actions/cache archives a

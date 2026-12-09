@@ -206,13 +206,13 @@ Batching several low‑risk version bumps into a single PR reduces review overhe
 
 ## Dependency Verification
 
-Gradle [dependency verification](https://docs.gradle.org/current/userguide/dependency_verification.html) checks every downloaded dependency, plugin and POM against the SHA-256 checksums in `gradle/verification-metadata.xml`. It covers the projects and `buildSrc`, and it re-checks jars and POMs already in the local Gradle cache, not only fresh downloads. A build fails with `Dependency verification failed` when an artifact is missing from the file or its checksum does not match.
+Gradle [dependency verification](https://docs.gradle.org/current/userguide/dependency_verification.html) checks every downloaded dependency, plugin and POM against the SHA-256 checksums in `gradle/verification-metadata.xml`. It covers the projects and `buildSrc`, and it re-checks the jars and POMs a build uses, even when they come from the local Gradle cache. A build fails with `Dependency verification failed` when an artifact is missing from the file or its checksum does not match.
 
 Sources and javadoc jars (`*-sources.jar`, `*-javadoc.jar`) are trusted without checksums. IDE imports (e.g. VS Code Java) download them to show library source, and the import fails if any of them is unverified. No build classpath uses them.
 
 In CI this limits what a tampered Gradle cache can do: a jar or POM that does not match its checksum fails the build instead of running. It is not a full defense. Verification does not check Gradle's binary metadata cache (`metadata-2.*`), and restoring a cache can write files outside the cached folder. So the cache is only as trustworthy as the job that saved it: only the CI `push` job on `main` saves it, other jobs only restore it, and release builds skip it.
 
-The CI `pr` job restores the cache only if it was saved for the same Gradle files: the `*.gradle.kts` files, `gradle.properties`, `gradle/libs.versions.toml`, `gradle/verification-metadata.xml` and `gradle/wrapper/gradle-wrapper.properties`. So a PR that changes one of them runs Gradle from an empty cache, like a release build, and fails if the file lacks a checksum that only an empty cache downloads.
+The CI `pr` job restores the cache only if it was saved for the same Gradle files: the `*.gradle.kts` files, `gradle.properties`, `gradle/libs.versions.toml`, `gradle/verification-metadata.xml` and `gradle/wrapper/gradle-wrapper.properties`. So a PR that changes one of them runs Gradle from an empty cache, like a release build. If the file lacks a checksum that only an empty-cache build checks, the PR fails instead of the release.
 
 ### After Changing Dependencies
 
@@ -222,7 +222,7 @@ Any change that pulls in a new artifact (version bump, new library, new plugin, 
 ./gradlew --write-verification-metadata sha256 --refresh-dependencies help
 ```
 
-Always pass `--refresh-dependencies`. Without it, Gradle reuses the dependency metadata in your local cache and skips some files that a build with an empty cache downloads and checks, such as parent POMs and the BOMs of versions that a newer version replaces. Release builds start with an empty cache, so a checksum missing for one of these files fails the release even though your local build passes. `--refresh-dependencies` makes Gradle download the metadata again, so the file gets every entry an empty-cache build needs.
+Always pass `--refresh-dependencies`. When Gradle parses a POM, it also reads the POM's parent POMs and the BOMs it imports, and it caches the parsed result. That result does not always list those files. For example, the POM of `kotlinx-coroutines-core-jvm` 1.8.0 points Gradle to a Gradle module metadata file (`.module`), so the cached result lists only that `.module` file, not the BOM that the POM imports. A build with a warm cache checks only the metadata files that the cached result lists, so without this option the command leaves out the checksums of the other files. Release builds start with an empty cache and check those files too, so a checksum missing for one of them fails the release even though your local build passes. `--refresh-dependencies` makes Gradle ignore the cached results and parse every POM again, so the file gets every entry an empty-cache build needs.
 
 `help` resolves every configuration Gradle can discover. Some artifacts are resolved only while a task runs (e.g. the JUnit Platform launcher or the JaCoCo agent during `test`). If a later build still fails verification, rerun the command with that task instead of `help`, e.g. `./gradlew --write-verification-metadata sha256 --refresh-dependencies test`.
 
