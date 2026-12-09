@@ -1,3 +1,4 @@
+import { Clipboard } from '@angular/cdk/clipboard';
 import { CommonModule } from '@angular/common';
 import {
   AfterViewInit,
@@ -28,6 +29,7 @@ import {
 } from '@sagebionetworks/agora/models';
 import { HelperService } from '@sagebionetworks/agora/services';
 import { HelpLinksComponent } from '@sagebionetworks/explorers/comparison-tool';
+import { SHARE_URL_COPY_FAILED_MESSAGE } from '@sagebionetworks/explorers/constants';
 import {
   ErrorOverlayService,
   ComparisonToolService,
@@ -66,6 +68,9 @@ import { GeneComparisonToolFilterListComponent } from './components/gene-compari
 export const GENES_AND_SCORE_DISTRIBUTION_ERROR_MESSAGE =
   'Error loading genes and score distribution';
 
+export const SHARE_URL_COPIED_MESSAGE =
+  'URL copied to clipboard! Use this URL to share or bookmark the current table configuration.';
+
 @Component({
   selector: 'agora-gene-comparison-tool',
   imports: [
@@ -97,6 +102,7 @@ export class GeneComparisonToolComponent implements OnInit, AfterViewInit, OnDes
   private readonly destroyRef = inject(DestroyRef);
   private readonly logger = inject(LoggerService).forSource('GeneComparisonToolComponent');
   private readonly errorOverlayService = inject(ErrorOverlayService);
+  private readonly clipboard = inject(Clipboard);
   comparisonToolService = inject(ComparisonToolService);
 
   router = inject(Router);
@@ -1017,14 +1023,13 @@ export class GeneComparisonToolComponent implements OnInit, AfterViewInit, OnDes
   }
 
   copyUrl() {
-    navigator.clipboard.writeText(window.location.href);
+    const isCopied = this.clipboard.copy(window.location.href);
     this.messageService.clear();
     this.messageService.add({
-      severity: 'info',
+      severity: isCopied ? 'info' : 'warn',
       sticky: true,
       summary: '',
-      detail:
-        'URL copied to clipboard! Use this URL to share or bookmark the current table configuration.',
+      detail: isCopied ? SHARE_URL_COPIED_MESSAGE : SHARE_URL_COPY_FAILED_MESSAGE,
     });
     setTimeout(() => {
       this.messageService.clear();
