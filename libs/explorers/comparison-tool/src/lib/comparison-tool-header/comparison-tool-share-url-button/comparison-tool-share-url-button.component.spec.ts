@@ -1,10 +1,17 @@
+import { Clipboard } from '@angular/cdk/clipboard';
 import { provideHttpClient } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
-import { TABLE_DATA_LOADING_MESSAGE } from '@sagebionetworks/explorers/constants';
+import {
+  TABLE_DATA_LOADING_MESSAGE,
+  URL_COPIED_MESSAGE,
+  URL_COPY_FAILED_MESSAGE,
+} from '@sagebionetworks/explorers/constants';
 import {
   ComparisonToolService,
   ComparisonToolServiceOptions,
+  CopyUrlService,
   provideComparisonToolService,
   SvgIconService,
 } from '@sagebionetworks/explorers/services';
@@ -13,7 +20,10 @@ import { render, screen, waitFor } from '@testing-library/angular';
 import { userEvent } from '@testing-library/user-event';
 import { MessageService } from 'primeng/api';
 import { NEVER } from 'rxjs';
-import { ComparisonToolShareURLButtonComponent } from './comparison-tool-share-url-button.component';
+import {
+  COMPARISON_TOOL_SHARE_URL_COPY_SOURCE,
+  ComparisonToolShareURLButtonComponent,
+} from './comparison-tool-share-url-button.component';
 
 async function setup(ctOptions: ComparisonToolServiceOptions = {}) {
   const component = await render(ComparisonToolShareURLButtonComponent, {
@@ -31,7 +41,10 @@ async function setup(ctOptions: ComparisonToolServiceOptions = {}) {
     ctService.fetchUnpinned(NEVER);
     component.fixture.detectChanges();
   };
-  return { startLoadingTableData };
+  const clipboard = component.fixture.debugElement.injector.get(Clipboard);
+  const mockClipboardCopy = (isCopied: boolean) =>
+    jest.spyOn(clipboard, 'copy').mockReturnValue(isCopied);
+  return { startLoadingTableData, mockClipboardCopy };
 }
 
 const getShareUrlButton = () => screen.getByRole('button', { name: 'Share URL' });
@@ -57,6 +70,45 @@ describe('ComparisonToolShareURLButtonComponent', () => {
     await waitFor(() => {
       expect(screen.getByRole('tooltip', { name: TABLE_DATA_LOADING_MESSAGE })).toBeVisible();
     });
+  });
+
+  it('should copy the current page URL, counted under the share URL source, when clicked', async () => {
+    const user = userEvent.setup();
+    const { mockClipboardCopy } = await setup();
+    mockClipboardCopy(true);
+    const copySpy = jest.spyOn(TestBed.inject(CopyUrlService), 'copy');
+
+    await user.click(getShareUrlButton());
+
+    expect(copySpy).toHaveBeenCalledWith(
+      window.location.href,
+      COMPARISON_TOOL_SHARE_URL_COPY_SOURCE,
+    );
+  });
+
+  it('should confirm the URL was copied when the browser allows the copy', async () => {
+    const user = userEvent.setup();
+    const { mockClipboardCopy } = await setup();
+    mockClipboardCopy(true);
+
+    await user.click(getShareUrlButton());
+
+    await waitFor(() => {
+      expect(screen.getByRole('tooltip', { name: URL_COPIED_MESSAGE })).toBeVisible();
+    });
+  });
+
+  it('should tell the user to copy the URL themselves when the browser refuses the copy', async () => {
+    const user = userEvent.setup();
+    const { mockClipboardCopy } = await setup();
+    mockClipboardCopy(false);
+
+    await user.click(getShareUrlButton());
+
+    await waitFor(() => {
+      expect(screen.getByRole('tooltip', { name: URL_COPY_FAILED_MESSAGE })).toBeVisible();
+    });
+    expect(screen.queryByRole('tooltip', { name: URL_COPIED_MESSAGE })).not.toBeInTheDocument();
   });
 
   it('should be disabled when the pinned rows failed to load, so it cannot share a URL missing the pins', async () => {

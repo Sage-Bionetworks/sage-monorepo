@@ -1,4 +1,3 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { Location, NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
@@ -17,7 +16,13 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { SynapseWikiParams } from '@sagebionetworks/explorers/models';
-import { HelperService, PlatformService } from '@sagebionetworks/explorers/services';
+import {
+  COPY_URL_OUTCOME_MESSAGES,
+  CopyUrlOutcome,
+  CopyUrlService,
+  HelperService,
+  PlatformService,
+} from '@sagebionetworks/explorers/services';
 import {
   CopyLinkButtonComponent,
   DownloadDomImageComponent,
@@ -30,6 +35,10 @@ import { SelectModule } from 'primeng/select';
 import { generateAnchorId } from '../../utils';
 
 export const ANCHOR_HIGHLIGHT_HOLD_MS = 3000;
+
+export const MODEL_DETAILS_SECTION_LINK_COPY_SOURCE = 'model-details-section-link';
+
+export const SECTION_SHARE_LINK_TOOLTIP = 'Copy the URL to this section';
 
 const SECTION_HEADING_SELECTOR = 'h1, h2, h3, h4, h5, h6';
 
@@ -71,7 +80,7 @@ export class ModelDetailsBoxplotsSelectorComponent implements OnInit, OnDestroy 
   private readonly decodeGreekEntityPipe = inject(DecodeGreekEntityPipe);
   private readonly helperService = inject(HelperService);
   private readonly location = inject(Location);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copyUrlService = inject(CopyUrlService);
   private readonly platformService = inject(PlatformService);
 
   readonly BOXPLOT_DOWNLOAD_IMAGE_PADDING_PX = 20;
@@ -125,7 +134,7 @@ export class ModelDetailsBoxplotsSelectorComponent implements OnInit, OnDestroy 
   hasInitializedOptions = false;
 
   activeShareLink = signal('');
-  lastShareLinkCopied = signal('');
+  lastShareLinkCopy = signal<{ label: string; outcome: CopyUrlOutcome } | null>(null);
 
   highlightedAnchorId = signal('');
   private highlightTimeoutId?: ReturnType<typeof setTimeout>;
@@ -141,7 +150,7 @@ export class ModelDetailsBoxplotsSelectorComponent implements OnInit, OnDestroy 
       // during initialization to prevent circular updates when reading from URL params
       if (this.hasInitializedOptions) {
         this.updateQueryParams(sexOption.label, filterOption);
-        this.lastShareLinkCopied.set('');
+        this.lastShareLinkCopy.set(null);
       }
     });
 
@@ -403,15 +412,19 @@ export class ModelDetailsBoxplotsSelectorComponent implements OnInit, OnDestroy 
   }
 
   getShareLinkTooltipText = (label: string): string => {
-    return this.lastShareLinkCopied() === label
-      ? 'URL copied to clipboard'
-      : 'Copy the URL to this section';
+    const lastCopy = this.lastShareLinkCopy();
+    return lastCopy?.label === label
+      ? COPY_URL_OUTCOME_MESSAGES[lastCopy.outcome]
+      : SECTION_SHARE_LINK_TOOLTIP;
   };
 
   copyShareLink(label: string): void {
     const urlFragment = this.getUpdatedUrlFragment(this.generateAnchorId(label));
-    this.clipboard.copy(`${window.location.origin}${urlFragment}`);
-    this.lastShareLinkCopied.set(label);
+    const outcome = this.copyUrlService.copy(
+      `${window.location.origin}${urlFragment}`,
+      MODEL_DETAILS_SECTION_LINK_COPY_SOURCE,
+    );
+    this.lastShareLinkCopy.set({ label, outcome });
   }
 
   copyShareLinkCallbackFn = (label: string): (() => void) => {

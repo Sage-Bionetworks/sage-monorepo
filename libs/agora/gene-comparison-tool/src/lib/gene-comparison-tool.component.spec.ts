@@ -1,13 +1,23 @@
+import { Clipboard } from '@angular/cdk/clipboard';
 import { provideHttpClient } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { GCTGene } from '@sagebionetworks/agora/api-client';
 import { AGORA_LOADING_ICON_COLORS, QUERY_PARAMS } from '@sagebionetworks/agora/config';
-import { provideExplorersConfig, SvgIconService } from '@sagebionetworks/explorers/services';
+import { URL_COPY_FAILED_MESSAGE } from '@sagebionetworks/explorers/constants';
+import {
+  CopyUrlService,
+  provideExplorersConfig,
+  SvgIconService,
+} from '@sagebionetworks/explorers/services';
 import { provideLoadingIconColors, SvgIconServiceStub } from '@sagebionetworks/explorers/testing';
 import { MessageService } from 'primeng/api';
-import { GeneComparisonToolComponent } from './gene-comparison-tool.component';
+import {
+  GENE_COMPARISON_TOOL_SHARE_URL_COPY_SOURCE,
+  GeneComparisonToolComponent,
+  SHARE_URL_COPIED_MESSAGE,
+} from './gene-comparison-tool.component';
 
 function makeGene(ensemblGeneId: string, uniprotid?: string): GCTGene {
   const uid = uniprotid ? ensemblGeneId + uniprotid : ensemblGeneId;
@@ -71,6 +81,57 @@ describe('GeneComparisonToolComponent', () => {
       expect(url.pathname).toMatch('/genes/ENSG123/evidence/rna');
       expect(url.searchParams.get(QUERY_PARAMS.MODEL)).toBe(model);
       expect(url.hash).toBe('#consistency-of-change');
+    });
+  });
+
+  describe('copyUrl', () => {
+    let copySpy: jest.SpyInstance;
+    let addSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      copySpy = jest.spyOn(TestBed.inject(Clipboard), 'copy');
+      addSpy = jest.spyOn(component.messageService, 'add');
+    });
+
+    afterEach(() => {
+      copySpy.mockRestore();
+      addSpy.mockRestore();
+    });
+
+    it('copies the current page URL, counted under the gene comparison tool source', () => {
+      copySpy.mockReturnValue(true);
+      const copyUrlSpy = jest.spyOn(TestBed.inject(CopyUrlService), 'copy');
+
+      component.copyUrl();
+
+      expect(copyUrlSpy).toHaveBeenCalledWith(
+        window.location.href,
+        GENE_COMPARISON_TOOL_SHARE_URL_COPY_SOURCE,
+      );
+      copyUrlSpy.mockRestore();
+    });
+
+    it('confirms the URL was copied when the browser allows the copy', () => {
+      copySpy.mockReturnValue(true);
+
+      component.copyUrl();
+
+      expect(addSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ severity: 'info', detail: SHARE_URL_COPIED_MESSAGE }),
+      );
+    });
+
+    it('tells the user to copy the URL themselves when the browser refuses the copy', () => {
+      copySpy.mockReturnValue(false);
+
+      component.copyUrl();
+
+      expect(addSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ severity: 'warn', detail: URL_COPY_FAILED_MESSAGE }),
+      );
+      expect(addSpy).not.toHaveBeenCalledWith(
+        expect.objectContaining({ detail: SHARE_URL_COPIED_MESSAGE }),
+      );
     });
   });
 
