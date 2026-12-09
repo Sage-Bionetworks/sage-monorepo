@@ -8,8 +8,9 @@ inputs:
   gradle-cache:
     description: >-
       How to use the Gradle dependency cache: 'read-only' restores it, 'read-write' also saves it,
-      and 'none' skips it. Pass 'read-write' only from a job that runs merged code on main, because
-      every other job restores what that job saves.
+      'read-only-exact' restores it only if it was saved for the same Gradle files, and 'none' skips
+      it. Pass 'read-write' only from a job that runs merged code on main, because every other job
+      restores what that job saves.
     required: false
     default: 'read-only'
 outputs:
@@ -49,6 +50,10 @@ runs:
     # its jars and POMs on every build, but not its binary metadata (metadata-2.*), and restoring a
     # cache can write files outside the cached folder. So the cache is only as trustworthy as the
     # job that saved it, which is why only one trusted job saves it.
+    # 'read-only-exact' skips the fallback to an older cache, so after a change to the Gradle files,
+    # Gradle runs from an empty cache, like in the release job. A restored cache would hide a checksum
+    # missing from gradle/verification-metadata.xml: Gradle reuses the metadata it already has, so it
+    # skips some POMs that an empty cache downloads and checks, such as the BOMs of replaced versions.
     # The unpacked wrapper distribution (checksum-checked only on download) and Gradle's derived
     # caches (compiled scripts, transformed jars) are never verified, so every job rebuilds them.
     # The paths match the contents of modules-2, not the folder itself: actions/cache archives a
@@ -60,19 +65,23 @@ runs:
       env:
         REQUESTED_MODE: ${{ inputs.gradle-cache }}
         CACHE_KEY_PREFIX: ${{ runner.os }}-gradle-modules-
-        CACHE_KEY_HASH: ${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle/verification-metadata.xml') }}
+        CACHE_KEY_HASH: ${{ hashFiles('**/*.gradle.kts', 'gradle.properties', 'gradle/libs.versions.toml', 'gradle/verification-metadata.xml', 'gradle/wrapper/gradle-wrapper.properties') }}
       run: |
         case "${REQUESTED_MODE}" in
-          read-write | read-only | none) mode="${REQUESTED_MODE}" ;;
+          read-write | read-only | read-only-exact | none) mode="${REQUESTED_MODE}" ;;
           *)
-            echo "::error title=Invalid gradle-cache input::Expected read-write, read-only or none, got '${REQUESTED_MODE}'."
+            echo "::error title=Invalid gradle-cache input::Expected read-write, read-only, read-only-exact or none, got '${REQUESTED_MODE}'."
             exit 1
             ;;
         esac
+        restore_keys="${CACHE_KEY_PREFIX}"
+        if [[ "${mode}" == 'read-only-exact' ]]; then
+          restore_keys=''
+        fi
         echo "Gradle cache mode: ${mode}"
         {
           echo "mode=${mode}"
-          echo "key-prefix=${CACHE_KEY_PREFIX}"
+          echo "restore-keys=${restore_keys}"
           echo "key=${CACHE_KEY_PREFIX}${CACHE_KEY_HASH}"
           echo "paths<<EOF"
           echo "/tmp/.gradle/caches/modules-2/*"
@@ -87,15 +96,15 @@ runs:
       with:
         path: ${{ steps.gradle-cache.outputs.paths }}
         key: ${{ steps.gradle-cache.outputs.key }}
-        restore-keys: ${{ steps.gradle-cache.outputs.key-prefix }}
+        restore-keys: ${{ steps.gradle-cache.outputs.restore-keys }}
 
     - name: Restore the Gradle cache (read-only)
-      if: steps.gradle-cache.outputs.mode == 'read-only'
+      if: steps.gradle-cache.outputs.mode == 'read-only' || steps.gradle-cache.outputs.mode == 'read-only-exact'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.gradle-cache.outputs.paths }}
         key: ${{ steps.gradle-cache.outputs.key }}
-        restore-keys: ${{ steps.gradle-cache.outputs.key-prefix }}
+        restore-keys: ${{ steps.gradle-cache.outputs.restore-keys }}
 
     - name: Install the Dev Container CLI
       shell: bash
