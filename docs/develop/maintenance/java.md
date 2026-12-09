@@ -212,6 +212,8 @@ Sources and javadoc jars (`*-sources.jar`, `*-javadoc.jar`) are trusted without 
 
 In CI this limits what a tampered Gradle cache can do: a jar or POM that does not match its checksum fails the build instead of running. It is not a full defense. Verification does not check Gradle's binary metadata cache (`metadata-2.*`), and restoring a cache can write files outside the cached folder. So the cache is only as trustworthy as the job that saved it: only the CI `push` job on `main` saves it, other jobs only restore it, and release builds skip it.
 
+The CI `pr` job restores the cache only if it was saved for the same Gradle files: the `*.gradle.kts` files, `gradle.properties`, `gradle/libs.versions.toml`, `gradle/verification-metadata.xml` and `gradle/wrapper/gradle-wrapper.properties`. So a PR that changes one of them runs Gradle from an empty cache, like a release build, and fails if the file lacks a checksum that only an empty cache downloads.
+
 ### After Changing Dependencies
 
 Any change that pulls in a new artifact (version bump, new library, new plugin, Gradle upgrade) must update the file in the same PR:
