@@ -29,7 +29,7 @@ import {
 } from '@sagebionetworks/agora/models';
 import { HelperService } from '@sagebionetworks/agora/services';
 import { HelpLinksComponent } from '@sagebionetworks/explorers/comparison-tool';
-import { SHARE_URL_COPY_FAILED_MESSAGE } from '@sagebionetworks/explorers/constants';
+import { URL_COPY_FAILED_MESSAGE } from '@sagebionetworks/explorers/constants';
 import {
   ErrorOverlayService,
   ComparisonToolService,
@@ -1029,7 +1029,7 @@ export class GeneComparisonToolComponent implements OnInit, AfterViewInit, OnDes
       severity: isCopied ? 'info' : 'warn',
       sticky: true,
       summary: '',
-      detail: isCopied ? SHARE_URL_COPIED_MESSAGE : SHARE_URL_COPY_FAILED_MESSAGE,
+      detail: isCopied ? SHARE_URL_COPIED_MESSAGE : URL_COPY_FAILED_MESSAGE,
     });
     setTimeout(() => {
       this.messageService.clear();

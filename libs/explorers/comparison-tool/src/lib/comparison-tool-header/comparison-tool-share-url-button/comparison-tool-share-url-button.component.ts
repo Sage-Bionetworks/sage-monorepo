@@ -3,9 +3,18 @@ import { Component, computed, inject } from '@angular/core';
 import {
   getShareUrlTooltip,
   TABLE_DATA_LOADING_MESSAGE,
+  URL_COPIED_MESSAGE,
+  URL_COPY_FAILED_MESSAGE,
 } from '@sagebionetworks/explorers/constants';
 import { ComparisonToolService } from '@sagebionetworks/explorers/services';
 import { TooltipButtonComponent } from '@sagebionetworks/explorers/util';
+
+type CopyOutcome = 'copied' | 'failed';
+
+const COPY_OUTCOME_TOOLTIPS: Record<CopyOutcome, string> = {
+  copied: URL_COPIED_MESSAGE,
+  failed: URL_COPY_FAILED_MESSAGE,
+};
 
 @Component({
   selector: 'explorers-comparison-tool-share-url-button',
@@ -23,24 +32,23 @@ export class ComparisonToolShareURLButtonComponent {
       this.comparisonToolService.pinnedFetchFailed(),
   );
 
-  private hasCopied = false;
+  private lastCopyOutcome?: CopyOutcome;
   private timeoutId?: ReturnType<typeof setTimeout>;
 
   copyUrl = () => {
-    this.clipboard.copy(window.location.href);
-    this.hasCopied = true;
+    this.lastCopyOutcome = this.clipboard.copy(window.location.href) ? 'copied' : 'failed';
 
     if (this.timeoutId) {
       clearTimeout(this.timeoutId);
     }
 
     this.timeoutId = setTimeout(() => {
-      this.hasCopied = false;
+      this.lastCopyOutcome = undefined;
     }, 5000);
   };
 
   getTooltipText(): string {
-    if (this.hasCopied) return 'URL copied to clipboard';
+    if (this.lastCopyOutcome) return COPY_OUTCOME_TOOLTIPS[this.lastCopyOutcome];
     return this.comparisonToolService.isLoadingTableData()
       ? TABLE_DATA_LOADING_MESSAGE
       : getShareUrlTooltip(this.comparisonToolService.nouns());

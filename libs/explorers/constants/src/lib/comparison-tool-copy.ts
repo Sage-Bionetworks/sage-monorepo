@@ -200,9 +200,6 @@ export const getUnpinnedFetchFailedMessage = ({ viewNoun }: ComparisonToolNouns)
 export const getShareUrlTooltip = ({ viewNoun }: ComparisonToolNouns): string =>
   `Copy the URL to capture the table's current filtering, sorting, and pinned ${sentenceCase((viewNoun ?? DEFAULT_VIEW_NOUN).plural)}`;
 
-export const SHARE_URL_COPY_FAILED_MESSAGE =
-  "Couldn't copy the URL. Copy it from your browser's address bar instead.";
-
 export const getPinnedResultsControlsCopy = ({
   viewNoun,
 }: ComparisonToolNouns): PinnedResultsControlsCopy => {

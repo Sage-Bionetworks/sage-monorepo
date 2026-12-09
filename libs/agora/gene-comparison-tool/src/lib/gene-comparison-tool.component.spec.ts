@@ -5,7 +5,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { GCTGene } from '@sagebionetworks/agora/api-client';
 import { AGORA_LOADING_ICON_COLORS, QUERY_PARAMS } from '@sagebionetworks/agora/config';
-import { SHARE_URL_COPY_FAILED_MESSAGE } from '@sagebionetworks/explorers/constants';
+import { URL_COPY_FAILED_MESSAGE } from '@sagebionetworks/explorers/constants';
 import { provideExplorersConfig, SvgIconService } from '@sagebionetworks/explorers/services';
 import { provideLoadingIconColors, SvgIconServiceStub } from '@sagebionetworks/explorers/testing';
 import { MessageService } from 'primeng/api';
@@ -117,7 +117,7 @@ describe('GeneComparisonToolComponent', () => {
       component.copyUrl();
 
       expect(addSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ severity: 'warn', detail: SHARE_URL_COPY_FAILED_MESSAGE }),
+        expect.objectContaining({ severity: 'warn', detail: URL_COPY_FAILED_MESSAGE }),
       );
       expect(addSpy).not.toHaveBeenCalledWith(
         expect.objectContaining({ detail: SHARE_URL_COPIED_MESSAGE }),

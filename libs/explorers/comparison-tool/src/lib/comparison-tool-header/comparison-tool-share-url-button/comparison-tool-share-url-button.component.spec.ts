@@ -1,7 +1,12 @@
+import { Clipboard } from '@angular/cdk/clipboard';
 import { provideHttpClient } from '@angular/common/http';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
-import { TABLE_DATA_LOADING_MESSAGE } from '@sagebionetworks/explorers/constants';
+import {
+  TABLE_DATA_LOADING_MESSAGE,
+  URL_COPIED_MESSAGE,
+  URL_COPY_FAILED_MESSAGE,
+} from '@sagebionetworks/explorers/constants';
 import {
   ComparisonToolService,
   ComparisonToolServiceOptions,
@@ -31,7 +36,10 @@ async function setup(ctOptions: ComparisonToolServiceOptions = {}) {
     ctService.fetchUnpinned(NEVER);
     component.fixture.detectChanges();
   };
-  return { startLoadingTableData };
+  const clipboard = component.fixture.debugElement.injector.get(Clipboard);
+  const mockClipboardCopy = (isCopied: boolean) =>
+    jest.spyOn(clipboard, 'copy').mockReturnValue(isCopied);
+  return { startLoadingTableData, mockClipboardCopy };
 }
 
 const getShareUrlButton = () => screen.getByRole('button', { name: 'Share URL' });
@@ -57,6 +65,41 @@ describe('ComparisonToolShareURLButtonComponent', () => {
     await waitFor(() => {
       expect(screen.getByRole('tooltip', { name: TABLE_DATA_LOADING_MESSAGE })).toBeVisible();
     });
+  });
+
+  it('should copy the current page URL when clicked', async () => {
+    const user = userEvent.setup();
+    const { mockClipboardCopy } = await setup();
+    const copySpy = mockClipboardCopy(true);
+
+    await user.click(getShareUrlButton());
+
+    expect(copySpy).toHaveBeenCalledWith(window.location.href);
+  });
+
+  it('should confirm the URL was copied when the browser allows the copy', async () => {
+    const user = userEvent.setup();
+    const { mockClipboardCopy } = await setup();
+    mockClipboardCopy(true);
+
+    await user.click(getShareUrlButton());
+
+    await waitFor(() => {
+      expect(screen.getByRole('tooltip', { name: URL_COPIED_MESSAGE })).toBeVisible();
+    });
+  });
+
+  it('should tell the user to copy the URL themselves when the browser refuses the copy', async () => {
+    const user = userEvent.setup();
+    const { mockClipboardCopy } = await setup();
+    mockClipboardCopy(false);
+
+    await user.click(getShareUrlButton());
+
+    await waitFor(() => {
+      expect(screen.getByRole('tooltip', { name: URL_COPY_FAILED_MESSAGE })).toBeVisible();
+    });
+    expect(screen.queryByRole('tooltip', { name: URL_COPIED_MESSAGE })).not.toBeInTheDocument();
   });
 
   it('should be disabled when the pinned rows failed to load, so it cannot share a URL missing the pins', async () => {
