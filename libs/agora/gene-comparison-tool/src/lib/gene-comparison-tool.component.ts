@@ -28,9 +28,12 @@ import {
 } from '@sagebionetworks/agora/models';
 import { HelperService } from '@sagebionetworks/agora/services';
 import { HelpLinksComponent } from '@sagebionetworks/explorers/comparison-tool';
+import { URL_COPY_FAILED_MESSAGE } from '@sagebionetworks/explorers/constants';
 import {
   ErrorOverlayService,
   ComparisonToolService,
+  CopyUrlOutcomeEnum,
+  CopyUrlService,
   HelperService as ExplorersHelperService,
   HttpErrorReportLevelEnum,
   LoggerService,
@@ -66,6 +69,11 @@ import { GeneComparisonToolFilterListComponent } from './components/gene-compari
 export const GENES_AND_SCORE_DISTRIBUTION_ERROR_MESSAGE =
   'Error loading genes and score distribution';
 
+export const GENE_COMPARISON_TOOL_SHARE_URL_COPY_SOURCE = 'gene-comparison-tool-share-url';
+
+export const SHARE_URL_COPIED_MESSAGE =
+  'URL copied to clipboard! Use this URL to share or bookmark the current table configuration.';
+
 @Component({
   selector: 'agora-gene-comparison-tool',
   imports: [
@@ -97,6 +105,7 @@ export class GeneComparisonToolComponent implements OnInit, AfterViewInit, OnDes
   private readonly destroyRef = inject(DestroyRef);
   private readonly logger = inject(LoggerService).forSource('GeneComparisonToolComponent');
   private readonly errorOverlayService = inject(ErrorOverlayService);
+  private readonly copyUrlService = inject(CopyUrlService);
   comparisonToolService = inject(ComparisonToolService);
 
   router = inject(Router);
@@ -1017,14 +1026,15 @@ export class GeneComparisonToolComponent implements OnInit, AfterViewInit, OnDes
   }
 
   copyUrl() {
-    navigator.clipboard.writeText(window.location.href);
+    const isCopied =
+      this.copyUrlService.copy(window.location.href, GENE_COMPARISON_TOOL_SHARE_URL_COPY_SOURCE) ===
+      CopyUrlOutcomeEnum.Copied;
     this.messageService.clear();
     this.messageService.add({
-      severity: 'info',
+      severity: isCopied ? 'info' : 'warn',
       sticky: true,
       summary: '',
-      detail:
-        'URL copied to clipboard! Use this URL to share or bookmark the current table configuration.',
+      detail: isCopied ? SHARE_URL_COPIED_MESSAGE : URL_COPY_FAILED_MESSAGE,
     });
     setTimeout(() => {
       this.messageService.clear();

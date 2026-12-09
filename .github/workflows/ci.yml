@@ -44,6 +44,10 @@ jobs:
 
       - name: Set up the dev container
         uses: ./.github/actions/setup-dev-container
+        with:
+          # The only job that saves the Gradle cache, so every other job restores a cache built from
+          # merged code. Merge queue runs (merge_group) test code that is not merged yet.
+          gradle-cache: ${{ github.event_name == 'push' && 'read-write' || 'read-only' }}
 
       - name: Prepare the affected projects
         run: |
@@ -130,6 +134,10 @@ jobs:
 
       - name: Set up the dev container
         uses: ./.github/actions/setup-dev-container
+        with:
+          # A PR that changes Gradle files runs Gradle from an empty cache, like the release job, so
+          # a checksum missing from gradle/verification-metadata.xml fails the PR, not the release.
+          gradle-cache: read-only-exact
 
       - name: Prepare the affected projects
         run: |

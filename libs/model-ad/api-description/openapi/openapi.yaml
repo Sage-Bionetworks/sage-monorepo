@@ -16,37 +16,26 @@ servers:
 tags:
   - name: Comparison Tool Config
     description: Operations about Comparison Tool UI configuration.
-    x-displayName: Comparison Tool Config
   - name: Data Version
     description: Operations about the data version.
-    x-displayName: Data Version
   - name: Model
     description: Operations about models.
-    x-displayName: Model
   - name: Marmoset Model Overview
     description: Operations about Marmoset Model Overview results.
-    x-displayName: Marmoset Model Overview
   - name: Mouse Model Overview
     description: Operations about Mouse Model Overview.
-    x-displayName: Mouse Model Overview
   - name: Disease Correlation
     description: Operations about Disease Correlation results.
-    x-displayName: Disease Correlation
   - name: Search
     description: Operations about searching models.
-    x-displayName: Search
   - name: Proteomics
     description: Operations about Proteomics results.
-    x-displayName: Proteomics
   - name: Transcriptomics
     description: Operations about Transcriptomics results.
-    x-displayName: Transcriptomics
   - name: Proteomics Individual
     description: Operations about Individual Proteomics results.
-    x-displayName: Proteomics Individual
   - name: Transcriptomics Individual
     description: Operations about Individual Transcriptomics results.
-    x-displayName: Transcriptomics Individual
 paths:
   /search/models:
     get:

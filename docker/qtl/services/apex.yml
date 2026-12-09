@@ -20,7 +20,7 @@ services:
       qtl-api-docs:
         condition: service_healthy
       qtl-api:
-        condition: service_started
+        condition: service_healthy
       qtl-app:
         condition: service_healthy
     extra_hosts:

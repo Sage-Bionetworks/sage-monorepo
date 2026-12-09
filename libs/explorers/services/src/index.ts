@@ -10,6 +10,7 @@ export * from './lib/comparison-tool-url-params';
 export * from './lib/comparison-tool-url.service';
 export * from './lib/comparison-tool.service';
 export * from './lib/comparison-tool.service.providers';
+export * from './lib/copy-url.service';
 export * from './lib/explorers-app-config.service';
 export * from './lib/explorers-app-initializer';
 export * from './lib/explorers-error-handler';

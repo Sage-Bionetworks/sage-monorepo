@@ -6,10 +6,7 @@ import {
   SeriesOption,
 } from 'echarts';
 import { CallbackDataParams } from 'echarts/types/dist/shared';
-import {
-  grayGridBoxplotChartTheme,
-  minimalBoxplotChartTheme,
-} from '../chart-theme/boxplot-chart-theme';
+import { getBoxplotChartTheme } from '../chart-theme/boxplot-chart-theme';
 import {
   AUTO_Y_AXIS_MARGIN,
   CAPPED_POINT_SPACING_PX,
@@ -24,6 +21,7 @@ import {
   addXAxisValueToBoxplotSummaries,
   addXAxisValueToCategoryPoint,
   buildTooltip,
+  disposeChart,
   formatCategoryPointsForBoxplotTransform,
   getCategoryPointColor,
   getCategoryPointShape,
@@ -33,6 +31,7 @@ import {
   initChart,
   setNoDataOption,
 } from '../utils';
+import { getBoxplotXAxisLabelStyle } from './boxplot-x-axis-label';
 
 const valueXAxisId = 'value-x-axis';
 const defaultPointShape = 'circle';
@@ -53,14 +52,15 @@ const cappedPointZ = pointZ + 1;
 
 export class BoxplotChart {
   chart: ECharts | undefined;
+  private resizeObserver: ResizeObserver | undefined;
 
   constructor(chartDom: HTMLDivElement | HTMLCanvasElement, boxplotProps: BoxplotProps) {
-    this.chart = initChart(chartDom);
+    ({ chart: this.chart, resizeObserver: this.resizeObserver } = initChart(chartDom));
     this.setOptions(boxplotProps);
   }
 
   destroy() {
-    this.chart?.dispose();
+    disposeChart(this.chart, this.resizeObserver);
   }
 
   private getTitleOptions(
@@ -138,8 +138,7 @@ export class BoxplotChart {
         z: axisZ,
         data: xAxisCategories,
         axisLabel: {
-          ...boxplotChartTheme.xAxisLabelTextStyle,
-          ...axisTickLabelStyle,
+          ...getBoxplotXAxisLabelStyle(boxplotChartTheme, axisTickLabelStyle),
           interval: 0, // ensure all labels are shown
           formatter: (value) => {
             if (xAxisLabelFormatter) {
@@ -304,8 +303,7 @@ export class BoxplotChart {
 
     const showLegend = boxplotProps.showLegend || false;
     const noDataStyle = boxplotProps.noDataStyle || 'textOnly';
-    const boxplotChartTheme =
-      chartStyle === 'grayGrid' ? grayGridBoxplotChartTheme : minimalBoxplotChartTheme;
+    const boxplotChartTheme = getBoxplotChartTheme(chartStyle);
 
     const noPoints = points.length === 0;
     const noSummaries = summaries == null || summaries.length === 0;

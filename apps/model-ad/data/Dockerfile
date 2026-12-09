@@ -50,8 +50,9 @@ RUN groupadd --gid "$USER_GID" "$USER_NAME" \
   && rm /tmp/mongodb-key.asc \
   && echo "deb [signed-by=/usr/share/keyrings/mongodb-server-8.0.gpg] http://repo.mongodb.org/apt/debian bookworm/mongodb-org/8.0 main" > /etc/apt/sources.list.d/mongodb-org-8.0.list \
   && apt-get update -qq -y \
+  # AWS supports MongoDB Database Tools up to 100.11.0 with DocumentDB
   && apt-get install --no-install-recommends -qq -y \
-    mongodb-database-tools \
+    mongodb-database-tools=100.11.0 \
   && apt-get -y clean \
   && apt-get -y autoremove \
   && rm -rf /var/lib/apt/lists/*

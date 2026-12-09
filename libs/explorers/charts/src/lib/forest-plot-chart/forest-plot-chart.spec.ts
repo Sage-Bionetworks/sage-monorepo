@@ -36,6 +36,7 @@ import {
 } from './forest-plot-series';
 
 jest.mock('../utils', () => ({
+  disposeChart: jest.requireActual('../utils').disposeChart,
   initChart: jest.fn(),
   setNoDataOption: jest.fn(),
   buildTooltip: jest.fn((base) => base),
@@ -221,10 +222,14 @@ describe('ForestPlotChart', () => {
     off: mockOff,
     dispatchAction: mockDispatchAction,
   };
+  const mockResizeObserver = { disconnect: jest.fn() };
 
   beforeEach(() => {
     jest.clearAllMocks();
-    (initChart as jest.Mock).mockReturnValue(mockChart);
+    (initChart as jest.Mock).mockReturnValue({
+      chart: mockChart,
+      resizeObserver: mockResizeObserver,
+    });
   });
 
   function getOption(): EChartsOption {
@@ -251,6 +256,11 @@ describe('ForestPlotChart', () => {
     it('disposes the chart', () => {
       makeChart().destroy();
       expect(mockDispose).toHaveBeenCalled();
+    });
+
+    it('stops resizing the chart', () => {
+      makeChart().destroy();
+      expect(mockResizeObserver.disconnect).toHaveBeenCalled();
     });
   });
 

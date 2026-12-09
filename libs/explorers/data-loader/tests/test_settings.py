@@ -3,6 +3,7 @@ import pytest
 from explorers_data_loader.releases import ReleaseSettings
 from explorers_data_loader.settings import (
     LOAD_TEAM_IMAGES_ENV,
+    RETRY_WRITES_OFF,
     DatabaseSettings,
     TeamImagesSettings,
 )
@@ -22,10 +23,12 @@ def test_database_settings_build_both_uris_from_env(monkeypatch):
 
     db_settings = DatabaseSettings.from_env()
 
-    assert db_settings.client_uri == "mongodb://root:password@agora-mongo:27017"
-    assert (
-        db_settings.import_uri
-        == "mongodb://root:password@agora-mongo:27017/agora?authSource=admin"
+    assert db_settings.client_uri == (
+        f"mongodb://root:password@agora-mongo:27017/?{RETRY_WRITES_OFF}"
+    )
+    assert db_settings.import_uri == (
+        "mongodb://root:password@agora-mongo:27017/agora"
+        f"?authSource=admin&{RETRY_WRITES_OFF}"
     )
 
 

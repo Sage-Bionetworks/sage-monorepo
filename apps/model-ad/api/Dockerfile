@@ -1,21 +1,10 @@
-FROM mirror.gcr.io/node:22.17.0-alpine3.21
+FROM ghcr.io/sage-bionetworks/model-ad-api-base:local
 
-ENV APP_DIR=/app
+# Read by the health checker that sage.container-health-check adds to the base image. Liveness
+# leaves out the MongoDB health indicator, so a short database outage doesn't get healthy
+# containers replaced. Keep THC_PORT in sync with server.port.
+ENV THC_PORT=3333 \
+    THC_PATH=/actuator/health/liveness
 
-RUN apk add --no-cache curl jq su-exec
-
-WORKDIR /
-COPY apps/model-ad/api/docker-entrypoint.sh .
-RUN chmod +x docker-entrypoint.sh
-
-WORKDIR ${APP_DIR}
-COPY dist/apps/model-ad/api ${APP_DIR}
-
-HEALTHCHECK --interval=2s --timeout=3s --retries=20 --start-period=5s \
-  CMD ["/bin/sh", "-c", "curl --fail --silent localhost:3333/health | jq .status | grep UP || exit 1"]
-
-EXPOSE 3333
-
-ENTRYPOINT ["/docker-entrypoint.sh"]
-
-CMD ["node", "main.js"]
+HEALTHCHECK --interval=15s --timeout=5s --retries=3 --start-period=90s --start-interval=2s \
+  CMD ["/workspace/health-check"]

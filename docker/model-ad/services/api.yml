@@ -9,9 +9,10 @@ services:
       - model-ad
     ports:
       - '3333:3333'
+    depends_on:
+      model-ad-mongo:
+        condition: service_started
     deploy:
       resources:
         limits:
-          memory: 1GB
-    depends_on:
-      - model-ad-mongo
+          memory: 1G

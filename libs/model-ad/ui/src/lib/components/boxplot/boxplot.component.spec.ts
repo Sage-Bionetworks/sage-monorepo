@@ -1,8 +1,14 @@
 import { By } from '@angular/platform-browser';
+import { getBoxplotXAxisLabelFont, getTextWidth } from '@sagebionetworks/explorers/charts';
 import { BoxplotDirective } from '@sagebionetworks/explorers/charts-angular';
 import { Sex } from '@sagebionetworks/model-ad/api-client';
 import { render, screen } from '@testing-library/angular';
 import { BoxplotComponent, BoxplotData } from './boxplot.component';
+
+jest.mock('@sagebionetworks/explorers/charts', () => {
+  const actual = jest.requireActual('@sagebionetworks/explorers/charts');
+  return { ...actual, getTextWidth: jest.fn(actual.getTextWidth) };
+});
 
 const mockBoxplotData: BoxplotData = {
   age: '6 months',
@@ -106,17 +112,29 @@ describe('BoxplotComponent', () => {
     const { component } = await setup();
 
     const labelToExpectedFormattedLabel = {
-      'short-dash': 'short-dash',
+      '3xTg-AD': '3xTg-AD',
       'short*star': 'short*star',
-      'long-onedash': 'long-\nonedash',
-      'long*onestar': 'long*\nonestar',
-      'long-multi-dash': 'long-\nmulti-dash',
-      'long*multi*star': 'long*\nmulti*star',
+      'Trem2-R47H_NSS.5xFAD': 'Trem2-\nR47H_NSS.5xFAD',
+      'Abca7*V1599M.5xFAD': 'Abca7*\nV1599M.5xFAD',
+      'long-label-multi-dash': 'long-\nlabel-multi-dash',
+      'long*label*multi*star': 'long*\nlabel*multi*star',
     };
 
     for (const [label, expectedFormattedLabel] of Object.entries(labelToExpectedFormattedLabel)) {
       const formattedLabel = component.xAxisLabelFormatter(label);
       expect(formattedLabel).toBe(expectedFormattedLabel);
     }
+  });
+
+  it('measures x-axis labels in the font the chart draws them in', async () => {
+    const { component } = await setup();
+    const label = 'Trem2-R47H_NSS.5xFAD';
+
+    component.xAxisLabelFormatter(label);
+
+    expect(getTextWidth).toHaveBeenCalledWith(
+      label,
+      getBoxplotXAxisLabelFont(component.chartStyle),
+    );
   });
 });

@@ -13,6 +13,7 @@ import {
   SvgIconService,
 } from '@sagebionetworks/explorers/services';
 import {
+  heatmapDetailsPanelDataMock,
   mockComparisonToolData,
   mockComparisonToolDataConfig,
   SvgIconServiceStub,
@@ -218,21 +219,6 @@ describe('BaseTableComponent', () => {
   });
 
   describe('row selection and hover', () => {
-    it('clicking a row calls selectRow() when rowSelectionEnabled=true', async () => {
-      const { fixture, service, nativeElement, user } = await setup({
-        rowSelectionEnabled: true,
-        rowIdDataKey: '_id',
-      });
-      fixture.detectChanges();
-
-      const selectSpy = jest.spyOn(service, 'selectRow');
-      const firstRow = nativeElement.querySelector('tbody tr');
-      if (firstRow) {
-        await user.click(firstRow);
-      }
-      expect(selectSpy).toHaveBeenCalled();
-    });
-
     it('clicking a row does nothing when rowSelectionEnabled=false', async () => {
       const { fixture, service, nativeElement, user } = await setup({ rowIdDataKey: '_id' });
       fixture.detectChanges();
@@ -241,6 +227,48 @@ describe('BaseTableComponent', () => {
       if (firstRow) {
         await user.click(firstRow);
       }
+      expect(service.selectedRowId()).toBeNull();
+    });
+
+    it('clicking a cell selects its row', async () => {
+      const { nativeElement, service, user } = await setup({
+        rowSelectionEnabled: true,
+        rowIdDataKey: '_id',
+      });
+
+      const secondRow = nativeElement.querySelectorAll('tbody tr')[1];
+      const textCell = secondRow.querySelector('td.text');
+      expect(textCell).not.toBeNull();
+      await user.click(textCell as HTMLElement);
+
+      expect(service.selectedRowId()).toBe(String(mockComparisonToolData[1]['_id']));
+    });
+
+    it.each([
+      ['Pin', (row: HTMLElement) => within(row).getByRole('button', { name: 'Pin' })],
+      [
+        'View Details',
+        (row: HTMLElement) => within(row).getByRole('button', { name: 'View Details' }),
+      ],
+      ['a link', (row: HTMLElement) => within(row).getAllByRole('link')[0]],
+      [
+        'a heat map circle',
+        (row: HTMLElement) => row.querySelector('.heatmap-circle-button') as HTMLElement,
+      ],
+    ])('clicking %s does not select the row', async (_, getControl) => {
+      const { nativeElement, service, user } = await setup({
+        rowSelectionEnabled: true,
+        rowIdDataKey: '_id',
+        heatmapCircleClickTransformFn: () => heatmapDetailsPanelDataMock,
+      });
+
+      const control = getControl(nativeElement.querySelector('tbody tr') as HTMLElement);
+      expect(control).toBeEnabled();
+      // A real click lands on the icon inside the control, not on the control itself
+      const controlContent = control.firstElementChild;
+      expect(controlContent).not.toBeNull();
+      await user.click(controlContent as HTMLElement);
+
       expect(service.selectedRowId()).toBeNull();
     });
 
