@@ -1,5 +1,6 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { provideHttpClient } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import {
@@ -10,6 +11,7 @@ import {
 import {
   ComparisonToolService,
   ComparisonToolServiceOptions,
+  CopyUrlService,
   provideComparisonToolService,
   SvgIconService,
 } from '@sagebionetworks/explorers/services';
@@ -18,7 +20,10 @@ import { render, screen, waitFor } from '@testing-library/angular';
 import { userEvent } from '@testing-library/user-event';
 import { MessageService } from 'primeng/api';
 import { NEVER } from 'rxjs';
-import { ComparisonToolShareURLButtonComponent } from './comparison-tool-share-url-button.component';
+import {
+  COMPARISON_TOOL_SHARE_URL_COPY_SOURCE,
+  ComparisonToolShareURLButtonComponent,
+} from './comparison-tool-share-url-button.component';
 
 async function setup(ctOptions: ComparisonToolServiceOptions = {}) {
   const component = await render(ComparisonToolShareURLButtonComponent, {
@@ -67,14 +72,18 @@ describe('ComparisonToolShareURLButtonComponent', () => {
     });
   });
 
-  it('should copy the current page URL when clicked', async () => {
+  it('should copy the current page URL, counted under the share URL source, when clicked', async () => {
     const user = userEvent.setup();
     const { mockClipboardCopy } = await setup();
-    const copySpy = mockClipboardCopy(true);
+    mockClipboardCopy(true);
+    const copySpy = jest.spyOn(TestBed.inject(CopyUrlService), 'copy');
 
     await user.click(getShareUrlButton());
 
-    expect(copySpy).toHaveBeenCalledWith(window.location.href);
+    expect(copySpy).toHaveBeenCalledWith(
+      window.location.href,
+      COMPARISON_TOOL_SHARE_URL_COPY_SOURCE,
+    );
   });
 
   it('should confirm the URL was copied when the browser allows the copy', async () => {

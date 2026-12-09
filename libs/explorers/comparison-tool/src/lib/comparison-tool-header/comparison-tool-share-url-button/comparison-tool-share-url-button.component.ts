@@ -1,20 +1,17 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { Component, computed, inject } from '@angular/core';
 import {
   getShareUrlTooltip,
   TABLE_DATA_LOADING_MESSAGE,
-  URL_COPIED_MESSAGE,
-  URL_COPY_FAILED_MESSAGE,
 } from '@sagebionetworks/explorers/constants';
-import { ComparisonToolService } from '@sagebionetworks/explorers/services';
+import {
+  ComparisonToolService,
+  COPY_URL_OUTCOME_MESSAGES,
+  CopyUrlOutcome,
+  CopyUrlService,
+} from '@sagebionetworks/explorers/services';
 import { TooltipButtonComponent } from '@sagebionetworks/explorers/util';
 
-type CopyOutcome = 'copied' | 'failed';
-
-const COPY_OUTCOME_TOOLTIPS: Record<CopyOutcome, string> = {
-  copied: URL_COPIED_MESSAGE,
-  failed: URL_COPY_FAILED_MESSAGE,
-};
+export const COMPARISON_TOOL_SHARE_URL_COPY_SOURCE = 'comparison-tool-share-url';
 
 @Component({
   selector: 'explorers-comparison-tool-share-url-button',
@@ -23,7 +20,7 @@ const COPY_OUTCOME_TOOLTIPS: Record<CopyOutcome, string> = {
   styleUrls: ['./comparison-tool-share-url-button.component.scss'],
 })
 export class ComparisonToolShareURLButtonComponent {
-  private readonly clipboard = inject(Clipboard);
+  private readonly copyUrlService = inject(CopyUrlService);
   private readonly comparisonToolService = inject(ComparisonToolService);
 
   disabled = computed(
@@ -32,11 +29,14 @@ export class ComparisonToolShareURLButtonComponent {
       this.comparisonToolService.pinnedFetchFailed(),
   );
 
-  private lastCopyOutcome?: CopyOutcome;
+  private lastCopyOutcome?: CopyUrlOutcome;
   private timeoutId?: ReturnType<typeof setTimeout>;
 
   copyUrl = () => {
-    this.lastCopyOutcome = this.clipboard.copy(window.location.href) ? 'copied' : 'failed';
+    this.lastCopyOutcome = this.copyUrlService.copy(
+      window.location.href,
+      COMPARISON_TOOL_SHARE_URL_COPY_SOURCE,
+    );
 
     if (this.timeoutId) {
       clearTimeout(this.timeoutId);
@@ -48,7 +48,7 @@ export class ComparisonToolShareURLButtonComponent {
   };
 
   getTooltipText(): string {
-    if (this.lastCopyOutcome) return COPY_OUTCOME_TOOLTIPS[this.lastCopyOutcome];
+    if (this.lastCopyOutcome) return COPY_URL_OUTCOME_MESSAGES[this.lastCopyOutcome];
     return this.comparisonToolService.isLoadingTableData()
       ? TABLE_DATA_LOADING_MESSAGE
       : getShareUrlTooltip(this.comparisonToolService.nouns());

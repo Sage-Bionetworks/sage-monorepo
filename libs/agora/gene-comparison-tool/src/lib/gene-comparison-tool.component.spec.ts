@@ -6,10 +6,15 @@ import { provideRouter } from '@angular/router';
 import { GCTGene } from '@sagebionetworks/agora/api-client';
 import { AGORA_LOADING_ICON_COLORS, QUERY_PARAMS } from '@sagebionetworks/agora/config';
 import { URL_COPY_FAILED_MESSAGE } from '@sagebionetworks/explorers/constants';
-import { provideExplorersConfig, SvgIconService } from '@sagebionetworks/explorers/services';
+import {
+  CopyUrlService,
+  provideExplorersConfig,
+  SvgIconService,
+} from '@sagebionetworks/explorers/services';
 import { provideLoadingIconColors, SvgIconServiceStub } from '@sagebionetworks/explorers/testing';
 import { MessageService } from 'primeng/api';
 import {
+  GENE_COMPARISON_TOOL_SHARE_URL_COPY_SOURCE,
   GeneComparisonToolComponent,
   SHARE_URL_COPIED_MESSAGE,
 } from './gene-comparison-tool.component';
@@ -93,12 +98,17 @@ describe('GeneComparisonToolComponent', () => {
       addSpy.mockRestore();
     });
 
-    it('copies the current page URL', () => {
+    it('copies the current page URL, counted under the gene comparison tool source', () => {
       copySpy.mockReturnValue(true);
+      const copyUrlSpy = jest.spyOn(TestBed.inject(CopyUrlService), 'copy');
 
       component.copyUrl();
 
-      expect(copySpy).toHaveBeenCalledWith(window.location.href);
+      expect(copyUrlSpy).toHaveBeenCalledWith(
+        window.location.href,
+        GENE_COMPARISON_TOOL_SHARE_URL_COPY_SOURCE,
+      );
+      copyUrlSpy.mockRestore();
     });
 
     it('confirms the URL was copied when the browser allows the copy', () => {

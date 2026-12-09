@@ -1,4 +1,3 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { CommonModule } from '@angular/common';
 import {
   AfterViewInit,
@@ -33,6 +32,8 @@ import { URL_COPY_FAILED_MESSAGE } from '@sagebionetworks/explorers/constants';
 import {
   ErrorOverlayService,
   ComparisonToolService,
+  CopyUrlOutcomeEnum,
+  CopyUrlService,
   HelperService as ExplorersHelperService,
   HttpErrorReportLevelEnum,
   LoggerService,
@@ -68,6 +69,8 @@ import { GeneComparisonToolFilterListComponent } from './components/gene-compari
 export const GENES_AND_SCORE_DISTRIBUTION_ERROR_MESSAGE =
   'Error loading genes and score distribution';
 
+export const GENE_COMPARISON_TOOL_SHARE_URL_COPY_SOURCE = 'gene-comparison-tool-share-url';
+
 export const SHARE_URL_COPIED_MESSAGE =
   'URL copied to clipboard! Use this URL to share or bookmark the current table configuration.';
 
@@ -102,7 +105,7 @@ export class GeneComparisonToolComponent implements OnInit, AfterViewInit, OnDes
   private readonly destroyRef = inject(DestroyRef);
   private readonly logger = inject(LoggerService).forSource('GeneComparisonToolComponent');
   private readonly errorOverlayService = inject(ErrorOverlayService);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copyUrlService = inject(CopyUrlService);
   comparisonToolService = inject(ComparisonToolService);
 
   router = inject(Router);
@@ -1023,7 +1026,9 @@ export class GeneComparisonToolComponent implements OnInit, AfterViewInit, OnDes
   }
 
   copyUrl() {
-    const isCopied = this.clipboard.copy(window.location.href);
+    const isCopied =
+      this.copyUrlService.copy(window.location.href, GENE_COMPARISON_TOOL_SHARE_URL_COPY_SOURCE) ===
+      CopyUrlOutcomeEnum.Copied;
     this.messageService.clear();
     this.messageService.add({
       severity: isCopied ? 'info' : 'warn',
