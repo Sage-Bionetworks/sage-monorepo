@@ -1,7 +1,9 @@
+import { Clipboard } from '@angular/cdk/clipboard';
 import { provideHttpClient } from '@angular/common/http';
 import { Component } from '@angular/core';
-import { ComponentFixture } from '@angular/core/testing';
-import { SvgIconService } from '@sagebionetworks/explorers/services';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { URL_COPIED_MESSAGE, URL_COPY_FAILED_MESSAGE } from '@sagebionetworks/explorers/constants';
+import { CopyUrlService, SvgIconService } from '@sagebionetworks/explorers/services';
 import {
   MockWikiComponent,
   SvgIconServiceStub,
@@ -16,7 +18,9 @@ import { MessageService } from 'primeng/api';
 import {
   ANCHOR_HIGHLIGHT_HOLD_MS,
   FilterConfig,
+  MODEL_DETAILS_SECTION_LINK_COPY_SOURCE,
   ModelDetailsBoxplotsSelectorComponent,
+  SECTION_SHARE_LINK_TOOLTIP,
 } from './model-details-boxplots-selector.component';
 
 // Longer default timeout for all tests; PrimeNG rendering can be slow in CI
@@ -450,6 +454,64 @@ describe('ModelDetailsBoxplotsSelectorComponent', () => {
 
       expect(scrollToSpy).not.toHaveBeenCalled();
       expect(getSectionHeading(evidenceType)).not.toHaveFocus();
+    });
+  });
+
+  describe('section share link', () => {
+    async function setupShareLink(isCopied: boolean) {
+      jest.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+      const { fixture, user } = await setupHost();
+      const base = getBaseComponent(fixture);
+      const evidenceType = base.evidenceTypes()[0];
+      jest.spyOn(TestBed.inject(Clipboard), 'copy').mockReturnValue(isCopied);
+      const copyUrlSpy = jest.spyOn(TestBed.inject(CopyUrlService), 'copy');
+
+      await user.hover(getSectionHeading(evidenceType));
+      const shareLinkButton = screen.getByRole('button', { name: /^Copy link to/ });
+
+      return { base, evidenceType, user, copyUrlSpy, shareLinkButton };
+    }
+
+    it('should invite the user to copy the URL to the section before any copy', async () => {
+      const { user, shareLinkButton } = await setupShareLink(true);
+
+      await user.hover(shareLinkButton);
+
+      await waitFor(() => {
+        expect(screen.getByRole('tooltip', { name: SECTION_SHARE_LINK_TOOLTIP })).toBeVisible();
+      });
+    });
+
+    it('should copy the URL to the section, counted under the section link source', async () => {
+      const { base, evidenceType, user, copyUrlSpy, shareLinkButton } = await setupShareLink(true);
+
+      await user.click(shareLinkButton);
+
+      expect(copyUrlSpy).toHaveBeenCalledWith(
+        expect.stringContaining(`#${base.generateAnchorId(evidenceType)}`),
+        MODEL_DETAILS_SECTION_LINK_COPY_SOURCE,
+      );
+    });
+
+    it('should confirm the URL was copied when the browser allows the copy', async () => {
+      const { user, shareLinkButton } = await setupShareLink(true);
+
+      await user.click(shareLinkButton);
+
+      await waitFor(() => {
+        expect(screen.getByRole('tooltip', { name: URL_COPIED_MESSAGE })).toBeVisible();
+      });
+    });
+
+    it('should tell the user to copy the URL themselves when the browser refuses the copy', async () => {
+      const { user, shareLinkButton } = await setupShareLink(false);
+
+      await user.click(shareLinkButton);
+
+      await waitFor(() => {
+        expect(screen.getByRole('tooltip', { name: URL_COPY_FAILED_MESSAGE })).toBeVisible();
+      });
+      expect(screen.queryByRole('tooltip', { name: URL_COPIED_MESSAGE })).not.toBeInTheDocument();
     });
   });
 
