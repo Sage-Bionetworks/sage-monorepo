@@ -118,7 +118,7 @@ Typical triggers for an update:
    Update those literals to match the catalog (or the selected new version) and add an inline comment if deliberate divergence.
 4. Record the checksums of the new artifacts (see [Dependency Verification](#dependency-verification)). Do this before any other Gradle command: until the file lists a new plugin or `buildSrc` dependency, every Gradle command fails while configuring the build, including `dependencyUpdates`.
    ```bash
-   ./gradlew --write-verification-metadata sha256 help
+   ./gradlew --write-verification-metadata sha256 --refresh-dependencies help
    ```
 5. Rerun `./gradlew dependencyUpdates --no-parallel` to confirm that the updates have been applied.
 6. Run a clean build:
@@ -217,16 +217,18 @@ In CI this limits what a tampered Gradle cache can do: a jar or POM that does no
 Any change that pulls in a new artifact (version bump, new library, new plugin, Gradle upgrade) must update the file in the same PR:
 
 ```bash
-./gradlew --write-verification-metadata sha256 help
+./gradlew --write-verification-metadata sha256 --refresh-dependencies help
 ```
 
-`help` resolves every configuration Gradle can discover. Some artifacts are resolved only while a task runs (e.g. the JUnit Platform launcher or the JaCoCo agent during `test`). If a later build still fails verification, rerun the command with that task instead of `help`, e.g. `./gradlew --write-verification-metadata sha256 test`.
+Always pass `--refresh-dependencies`. Without it, Gradle reuses the dependency metadata in your local cache and skips some files that a build with an empty cache downloads and checks, such as parent POMs and the BOMs of versions that a newer version replaces. Release builds start with an empty cache, so a checksum missing for one of these files fails the release even though your local build passes. `--refresh-dependencies` makes Gradle download the metadata again, so the file gets every entry an empty-cache build needs.
+
+`help` resolves every configuration Gradle can discover. Some artifacts are resolved only while a task runs (e.g. the JUnit Platform launcher or the JaCoCo agent during `test`). If a later build still fails verification, rerun the command with that task instead of `help`, e.g. `./gradlew --write-verification-metadata sha256 --refresh-dependencies test`.
 
 Review the diff before committing:
 
 - New `<component>` entries should match the dependencies you changed and their transitive dependencies.
 - A changed checksum for a version that did not change is a red flag. Do not commit it; investigate where the artifact came from.
-- Old entries are not removed automatically. To find them, copy the file aside, empty its `<components>` block (keep `<configuration>`), rerun the command, and compare the two files. Remove only the entries the change made unused, e.g. the previous Gradle version's Kotlin plugin. Other entries missing from the new file may be ones resolved only while a task runs, so keep them. Then rebuild and rerun the tests.
+- Old entries are not removed automatically. To find them, copy the file aside, empty its `<components>` block (keep `<configuration>`), rerun the command above, and compare the two files. Keep `--refresh-dependencies` in that run: without it, the new file leaves out entries that are still needed, so they look unused. Remove only the entries the change made unused, e.g. the previous Gradle version's Kotlin plugin. Other entries missing from the new file may be ones resolved only while a task runs, so keep them. Then rebuild and rerun the tests.
 
 !!! warning "Never disable verification to unblock a build"
 
@@ -429,7 +431,7 @@ When updating versions (e.g., via `./gradlew dependencyUpdates --no-parallel`):
 3. Bump those values to match the catalog (if defined there) or to the chosen new version if catalog does not track it yet.
 4. Record the checksums of the new artifacts (see [Dependency Verification](#dependency-verification)):
    ```bash
-   ./gradlew --write-verification-metadata sha256 help
+   ./gradlew --write-verification-metadata sha256 --refresh-dependencies help
    ```
 5. Run a clean build to detect mismatches:
    ```bash
@@ -510,7 +512,7 @@ Dependabot checks for new Gradle versions every week and opens a `gradle-wrapper
 
 5. Record the checksums for the new Gradle version (see [Dependency Verification](#dependency-verification)). Do this before any other Gradle command. Each Gradle version bundles its own `kotlin-dsl` and Kotlin plugins, which `buildSrc` applies, so every command fails verification until the file lists them.
    ```bash
-   ./gradlew --write-verification-metadata sha256 help
+   ./gradlew --write-verification-metadata sha256 --refresh-dependencies help
    ```
    In the `gradle/verification-metadata.xml` diff, the new entries should be the `kotlin-dsl` and Kotlin plugin artifacts and their dependencies. Prune the previous version's entries as described in [After Changing Dependencies](#after-changing-dependencies).
 6. Build and test all Java projects, including the Docker images:
@@ -545,7 +547,7 @@ Use this to upgrade without a Dependabot PR, or to roll back a blocking regressi
 ```bash
 ./gradlew wrapper --gradle-version <version> --distribution-type bin \
   --gradle-distribution-sha256-sum <sha256-of-gradle-<version>-bin.zip>
-./gradlew --write-verification-metadata sha256 help
+./gradlew --write-verification-metadata sha256 --refresh-dependencies help
 ./gradlew wrapper --gradle-version <version> --distribution-type bin \
   --gradle-distribution-sha256-sum <sha256-of-gradle-<version>-bin.zip>
 rm -f gradlew.bat
