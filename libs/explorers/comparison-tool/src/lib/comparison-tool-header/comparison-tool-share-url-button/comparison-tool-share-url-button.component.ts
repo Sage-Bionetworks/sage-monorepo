@@ -51,6 +51,9 @@ export class ComparisonToolShareURLButtonComponent {
     if (this.lastCopyOutcome) return COPY_URL_OUTCOME_MESSAGES[this.lastCopyOutcome];
     return this.comparisonToolService.isLoadingTableData()
       ? TABLE_DATA_LOADING_MESSAGE
-      : getShareUrlTooltip(this.comparisonToolService.nouns());
+      : getShareUrlTooltip(
+          this.comparisonToolService.viewConfig().rowSelectionEnabled ?? false,
+          this.comparisonToolService.nouns(),
+        );
   }
 }

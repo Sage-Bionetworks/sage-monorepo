@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import {
+  getShareUrlTooltip,
   TABLE_DATA_LOADING_MESSAGE,
   URL_COPIED_MESSAGE,
   URL_COPY_FAILED_MESSAGE,
@@ -44,7 +45,7 @@ async function setup(ctOptions: ComparisonToolServiceOptions = {}) {
   const clipboard = component.fixture.debugElement.injector.get(Clipboard);
   const mockClipboardCopy = (isCopied: boolean) =>
     jest.spyOn(clipboard, 'copy').mockReturnValue(isCopied);
-  return { startLoadingTableData, mockClipboardCopy };
+  return { ctService, startLoadingTableData, mockClipboardCopy };
 }
 
 const getShareUrlButton = () => screen.getByRole('button', { name: 'Share URL' });
@@ -71,6 +72,20 @@ describe('ComparisonToolShareURLButtonComponent', () => {
       expect(screen.getByRole('tooltip', { name: TABLE_DATA_LOADING_MESSAGE })).toBeVisible();
     });
   });
+
+  it.each([true, false])(
+    'with rowSelectionEnabled=%s, should describe what the URL captures',
+    async (rowSelectionEnabled) => {
+      const user = userEvent.setup();
+      const { ctService } = await setup({ viewConfig: { rowSelectionEnabled } });
+      await user.hover(getShareUrlButton());
+
+      const tooltip = getShareUrlTooltip(rowSelectionEnabled, ctService.nouns());
+      await waitFor(() => {
+        expect(screen.getByRole('tooltip', { name: tooltip })).toBeVisible();
+      });
+    },
+  );
 
   it('should copy the current page URL, counted under the share URL source, when clicked', async () => {
     const user = userEvent.setup();

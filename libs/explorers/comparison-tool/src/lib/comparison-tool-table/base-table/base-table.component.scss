@@ -35,6 +35,10 @@ $empty-state-min-height: calc(var(--base-table-empty-state-row-count) * #{$row-m
     }
 
     tr {
+      &.selectable {
+        cursor: pointer;
+      }
+
       &.hovered,
       &.selected {
         background-color: var(--color-comparison-tool-row-highlight) !important;

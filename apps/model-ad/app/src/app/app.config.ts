@@ -20,6 +20,7 @@ import {
   initializeExplorersApp,
   LoggerService,
   provideExplorersConfig,
+  provideExplorersRouterScrolling,
 } from '@sagebionetworks/explorers/services';
 import { httpErrorInterceptor } from '@sagebionetworks/explorers/util';
 import { BASE_PATH as API_CLIENT_BASE_PATH } from '@sagebionetworks/model-ad/api-client';
@@ -75,9 +76,10 @@ export const appConfig: ApplicationConfig = {
       routes,
       withComponentInputBinding(),
       withInMemoryScrolling({
-        scrollPositionRestoration: 'enabled',
+        scrollPositionRestoration: 'disabled',
       }),
     ),
+    provideExplorersRouterScrolling(),
     { provide: UrlSerializer, useClass: CustomUrlSerializer },
     provideLogger(LoggerService),
     MessageService,
