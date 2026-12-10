@@ -2,13 +2,14 @@ name: Run e2e tests for Explorers
 
 on:
   push:
-  # pull_request_target gives fork PRs access to SYNAPSE_AUTH_TOKEN, so fork PRs from users
-  # without write access must run in an <explorer>-pr environment with required reviewers to
-  # prevent a "pwn request" (see e2e-explorer.yaml). GitHub blocks pull_request_target on public
-  # repositories unless an Actions event policy allows it. The repo's policy "Allow
-  # pull_request_target for Explorer e2e" (Settings > Actions > Policies) targets this file and
-  # e2e-explorer.yaml and allows only push and pull_request_target for them, so adding a trigger
-  # here or renaming either file needs a matching policy update.
+  # pull_request_target gives fork PRs access to SYNAPSE_AUTH_TOKEN, so a fork PR must run in an
+  # <explorer>-pr environment with required reviewers unless its author and the user who started
+  # the run both have write access (see the authorize job in e2e-explorer.yaml). This prevents a
+  # "pwn request". GitHub blocks pull_request_target on public repositories unless an Actions event
+  # policy allows it. The repo's policy "Allow pull_request_target for Explorer e2e"
+  # (Settings > Actions > Policies) targets this file and e2e-explorer.yaml and allows only push
+  # and pull_request_target for them, so adding a trigger to either file or renaming either file
+  # needs a matching policy update.
   pull_request_target:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
 
