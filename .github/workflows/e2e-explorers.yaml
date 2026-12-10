@@ -4,8 +4,11 @@ on:
   push:
   # pull_request_target gives fork PRs access to SYNAPSE_AUTH_TOKEN, so fork PRs from users
   # without write access must run in an <explorer>-pr environment with required reviewers to
-  # prevent a "pwn request" (see e2e-explorer.yaml). The repo must also keep an Actions event
-  # policy that allows pull_request_target, which GitHub blocks by default on public repositories.
+  # prevent a "pwn request" (see e2e-explorer.yaml). GitHub blocks pull_request_target on public
+  # repositories unless an Actions event policy allows it. The repo's policy "Allow
+  # pull_request_target for Explorer e2e" (Settings > Actions > Policies) targets this file and
+  # e2e-explorer.yaml and allows only push and pull_request_target for them, so adding a trigger
+  # here or renaming either file needs a matching policy update.
   pull_request_target:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
 
@@ -18,9 +21,9 @@ concurrency:
 
 jobs:
   run-explorer-e2e:
-    # In the Sage repo, run on pushes to main and on every non-draft PR into main (under
-    # pull_request_target, github.ref_name is the PR's base branch). In user-owned forks, run on
-    # every push.
+    # In the Sage repo, run on pushes to main and on every non-draft PR, whatever its base branch
+    # (under pull_request_target, github.ref_name is the default branch, main). In user-owned
+    # forks, run on every push.
     if: ${{ (github.ref_name == 'main' || github.actor == github.repository_owner) && !github.event.pull_request.draft }}
     strategy:
       matrix:
