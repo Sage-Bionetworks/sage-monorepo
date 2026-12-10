@@ -11,7 +11,7 @@ import { filter } from 'rxjs';
 
 /**
  * Scrolls like the router's `scrollPositionRestoration: 'enabled'`, except that a navigation that
- * changes only the query params or fragment keeps the scroll position. The comparison tool writes its state to
+ * changes only the query params keeps the scroll position. The comparison tool writes its state to
  * the query params on every change, such as a row click, so the user would otherwise lose their
  * place in the table.
  *
@@ -27,26 +27,30 @@ function scrollOnNavigation(): void {
   const viewportScroller = inject(ViewportScroller);
   const urlSerializer = inject(UrlSerializer);
 
-  const pathOf = (url: string): string =>
-    urlSerializer.serialize(new UrlTree(urlSerializer.parse(url).root));
+  const withoutQueryParams = (url: string): string => {
+    const { root, fragment } = urlSerializer.parse(url);
+    return urlSerializer.serialize(new UrlTree(root, {}, fragment));
+  };
 
   viewportScroller.setHistoryScrollRestoration('manual');
 
-  let previousPath: string | null = null;
+  let previousUrl: string | null = null;
   router.events
     .pipe(
       filter((event: Event): event is Scroll => event instanceof Scroll),
       takeUntilDestroyed(),
     )
     .subscribe(({ routerEvent, position }) => {
-      const path =
-        routerEvent instanceof NavigationEnd ? pathOf(routerEvent.urlAfterRedirects) : null;
-      const isSamePath = path !== null && path === previousPath;
-      previousPath = path ?? previousPath;
+      const url =
+        routerEvent instanceof NavigationEnd
+          ? withoutQueryParams(routerEvent.urlAfterRedirects)
+          : null;
+      const isQueryParamsOnlyChange = url !== null && url === previousUrl;
+      previousUrl = url ?? previousUrl;
 
       if (position) {
         viewportScroller.scrollToPosition(position, { behavior: 'instant' });
-      } else if (!isSamePath) {
+      } else if (!isQueryParamsOnlyChange) {
         viewportScroller.scrollToPosition([0, 0]);
       }
     });

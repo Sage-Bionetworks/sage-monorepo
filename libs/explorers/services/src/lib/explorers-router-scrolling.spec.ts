@@ -86,14 +86,14 @@ describe('provideExplorersRouterScrolling', () => {
     expect(viewportScroller.scrollToPosition).not.toHaveBeenCalled();
   });
 
-  it('keeps the scroll position when only the fragment changes', () => {
+  it('scrolls to the top when the fragment changes', () => {
     const { navigateTo, viewportScroller } = setup();
     navigateTo(TABLE_PATH);
     viewportScroller.scrollToPosition.mockClear();
 
     navigateTo(`${TABLE_PATH}#legend`);
 
-    expect(viewportScroller.scrollToPosition).not.toHaveBeenCalled();
+    expect(viewportScroller.scrollToPosition).toHaveBeenCalledWith(TOP);
   });
 
   it('scrolls to the top on a path change that follows a query params change', () => {
