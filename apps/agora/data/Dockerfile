@@ -1,7 +1,7 @@
-FROM ghcr.io/astral-sh/uv:0.5.14 AS uv
+FROM ghcr.io/astral-sh/uv:0.5.14@sha256:f0786ad49e2e684c18d38697facb229f538a6f5e374c56f54125aabe7d14b3f7 AS uv
 
 # First, bundle the dependencies into the task root.
-FROM mirror.gcr.io/python:3.11.9-slim AS builder
+FROM mirror.gcr.io/python:3.11.9-slim@sha256:8fb099199b9f2d70342674bd9dbccd3ed03a258f26bbd1d556822c6dfc60c317 AS builder
 
 # Enable bytecode compilation, to improve cold-start performance.
 ENV UV_COMPILE_BYTECODE=1
@@ -26,7 +26,7 @@ WORKDIR /build/apps/agora/data
 RUN uv export --frozen --no-emit-workspace --no-dev --no-editable -o requirements.txt && \
     uv pip install -r requirements.txt --target "/app"
 
-FROM mirror.gcr.io/python:3.11.9-slim
+FROM mirror.gcr.io/python:3.11.9-slim@sha256:8fb099199b9f2d70342674bd9dbccd3ed03a258f26bbd1d556822c6dfc60c317
 
 ARG USER_NAME=app
 ARG USER_UID=1000
