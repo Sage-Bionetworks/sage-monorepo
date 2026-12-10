@@ -56,10 +56,12 @@ jobs:
           fi
   run-explorer-e2e-tests:
     needs: [authorize, validate-explorer-input]
-    # The explorer and explorer-pr environments should contain the same secrets. The explorer
-    # environment runs automatically and is used for trusted code: pushes, same-repo PRs, and fork
-    # PRs whose author and actor both have write access (see the authorize job). The explorer-pr
-    # environment requires approval and is used for all other fork PRs.
+    # The <explorer> and <explorer>-pr environments should contain the same secrets. The
+    # <explorer> environment runs automatically and is used for trusted code: pushes, same-repo
+    # PRs, and fork PRs whose author and actor both have write access (see the authorize job).
+    # The <explorer>-pr environment requires approval and is used for all other fork PRs. Its
+    # required reviewers are the only check before those PRs' code runs with SYNAPSE_AUTH_TOKEN,
+    # so they must not be removed.
     environment: ${{ github.event_name == 'pull_request_target' &&
       github.event.pull_request.head.repo.full_name != github.repository &&
       needs.authorize.outputs.authorized != 'true' &&
@@ -67,22 +69,26 @@ jobs:
     timeout-minutes: 60
     runs-on: ubuntu-22.04-4core-16GBRAM-150GBSSD
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # We need to fetch all branches and commits so that Nx affected has a base to compare
           # against.
           fetch-depth: 0
           persist-credentials: false
-          # By default, actions/checkout@v4 will checkout the main branch instead of the merge
-          # commit when when using pull_request_target. It is currently difficult to checkout the
-          # merge commit in this context. The current solution is to checkout the PR HEAD instead
-          # and enable the branch protection rule "Require branches to be up to date before
-          # merging".
+          # Under pull_request_target, checkout refuses to check out a fork PR's commit unless this
+          # is true. That code then runs with SYNAPSE_AUTH_TOKEN, so fork PRs wait for the required
+          # reviewers on the <explorer>-pr environments unless the PR author and the user who
+          # started the run both have write access (see the authorize job).
+          allow-unsafe-pr-checkout: true
+          # Under pull_request_target, github.ref is the default branch (main). Same-repo PRs check
+          # out main, so their e2e run tests main, not the PR's code. Fork PRs check out the PR's
+          # head commit, which is not merged with main, so the run does not include newer commits
+          # on main.
           ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name != github.repository && github.event.pull_request.head.sha || github.ref }}
 
       - name:
-          Switch from the detached HEAD of the merge commit to a new branch
-          # Buildx does not work on a detached HEAD
+          Switch to a new branch at the checked-out commit
+          # Buildx does not work on a detached HEAD, which checkout leaves when ref is a commit SHA
         run: git switch -c new-branch
 
       - name: Derive appropriate SHAs for base and head for `nx affected` commands
