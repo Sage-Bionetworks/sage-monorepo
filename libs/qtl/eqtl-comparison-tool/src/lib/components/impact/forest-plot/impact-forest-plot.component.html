@@ -1,6 +1,8 @@
 <figure class="impact-forest-plot" [attr.aria-label]="title">
-  <!-- TODO: add the info tooltip once its wiki ID exists (EX-284) -->
-  <figcaption class="impact-forest-plot-title">{{ title }}</figcaption>
+  <figcaption class="impact-forest-plot-caption">
+    <span class="impact-forest-plot-title">{{ title }}</span>
+    <explorers-popover-link [wikiParams]="wikiParams" [ariaLabel]="infoLabel" />
+  </figcaption>
   @if (isLoading()) {
     <div
       class="impact-forest-plot-loading"

@@ -3,8 +3,15 @@ import {
   RowHoverHighlightStyle,
   TooltipStyle,
 } from '@sagebionetworks/explorers/charts';
+import { SynapseWikiParams } from '@sagebionetworks/explorers/models';
+import { DEFAULT_SYNAPSE_WIKI_OWNER_ID } from '@sagebionetworks/qtl/config';
 
 export const IMPACT_FOREST_PLOT_TITLE = 'Effect Sizes by Cell Class';
+
+export const IMPACT_FOREST_PLOT_WIKI_PARAMS: SynapseWikiParams = {
+  ownerId: DEFAULT_SYNAPSE_WIKI_OWNER_ID,
+  wikiId: '644325',
+};
 
 export const IMPACT_FOREST_PLOT_X_AXIS_TITLE = 'Effect Size (Beta)';
 

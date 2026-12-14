@@ -5,6 +5,8 @@ import { Popover, PopoverModule } from 'primeng/popover';
 import { SvgIconComponent } from '../svg-icon/svg-icon.component';
 import { WikiComponent } from '../wiki/wiki.component';
 
+export const POPOVER_LINK_ICON_ALT_TEXT = 'info';
+
 @Component({
   selector: 'explorers-popover-link',
   imports: [SvgIconComponent, ButtonModule, PopoverModule, WikiComponent],
@@ -13,6 +15,9 @@ import { WikiComponent } from '../wiki/wiki.component';
 })
 export class PopoverLinkComponent {
   wikiParams = input.required<SynapseWikiParams>();
+  ariaLabel = input<string>();
+
+  protected readonly iconAltText = POPOVER_LINK_ICON_ALT_TEXT;
 
   isActive = false;
 

@@ -11,8 +11,16 @@
   margin: 0;
 }
 
+.impact-boxplot-caption {
+  display: flex;
+  align-items: center;
+}
+
 .impact-boxplot-title {
   @include mixins.chart-caption;
+
+  flex: 1;
+  min-width: 0;
 }
 
 .impact-boxplot-loading {

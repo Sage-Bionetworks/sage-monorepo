@@ -1,16 +1,23 @@
+import { provideHttpClient } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ForestPlotDirective } from '@sagebionetworks/explorers/charts-angular';
-import { provideLoadingIconColors } from '@sagebionetworks/explorers/testing';
+import { SynapseApiService } from '@sagebionetworks/explorers/services';
+import { provideLoadingIconColors, synapseWikiMock } from '@sagebionetworks/explorers/testing';
 import { CellClassId } from '@sagebionetworks/qtl/config';
 import { coloredCellClassEffectSizesMock } from '@sagebionetworks/qtl/testing';
 import { render, screen, within } from '@testing-library/angular';
-import { impactPlotLoadingLabel } from '../impact-plot-loading';
+import userEvent from '@testing-library/user-event';
+import { of } from 'rxjs';
+import { impactPlotInfoLabel, impactPlotLoadingLabel } from '../impact-plot-labels';
 import {
   ColoredCellClassEffectSize,
   ImpactForestPlotComponent,
 } from './impact-forest-plot.component';
 import {
   IMPACT_FOREST_PLOT_TITLE,
+  IMPACT_FOREST_PLOT_WIKI_PARAMS,
   IMPACT_FOREST_PLOT_X_AXIS_TITLE,
 } from './impact-forest-plot.constants';
 
@@ -20,14 +27,18 @@ async function setup(
   selectedCellClassId: string = astrocyte,
   effectSizes: ColoredCellClassEffectSize[] = coloredCellClassEffectSizesMock,
 ) {
+  const user = userEvent.setup();
   const { fixture } = await render(ImpactForestPlotComponent, {
-    providers: [provideLoadingIconColors()],
+    providers: [provideHttpClient(), provideNoopAnimations(), provideLoadingIconColors()],
     componentInputs: { selectedCellClassId, effectSizes },
   });
   const forestPlot = fixture.debugElement
     .query(By.directive(ForestPlotDirective))
     .injector.get(ForestPlotDirective);
-  return { forestPlot };
+  const getWikiMarkdown = jest
+    .spyOn(TestBed.inject(SynapseApiService), 'getWikiMarkdown')
+    .mockReturnValue(of(synapseWikiMock));
+  return { user, forestPlot, getWikiMarkdown };
 }
 
 function findExampleEffectSize(cellClassId: CellClassId): ColoredCellClassEffectSize {
@@ -43,6 +54,18 @@ describe('ImpactForestPlotComponent', () => {
     await setup();
     const figure = screen.getByRole('figure', { name: IMPACT_FOREST_PLOT_TITLE });
     expect(within(figure).getByText(IMPACT_FOREST_PLOT_X_AXIS_TITLE)).toBeVisible();
+  });
+
+  it('opens the plot’s wiki from a named info button', async () => {
+    const { user, getWikiMarkdown } = await setup();
+    const figure = screen.getByRole('figure', { name: IMPACT_FOREST_PLOT_TITLE });
+    await user.click(
+      within(figure).getByRole('button', { name: impactPlotInfoLabel(IMPACT_FOREST_PLOT_TITLE) }),
+    );
+    expect(getWikiMarkdown).toHaveBeenCalledWith(
+      IMPACT_FOREST_PLOT_WIKI_PARAMS.ownerId,
+      IMPACT_FOREST_PLOT_WIKI_PARAMS.wikiId,
+    );
   });
 
   it('keeps the caption but leaves out the x-axis title when there are no effect sizes', async () => {
@@ -123,7 +146,11 @@ describe('ImpactForestPlotComponent', () => {
     expect(
       screen.getByRole('status', { name: impactPlotLoadingLabel(IMPACT_FOREST_PLOT_TITLE) }),
     ).toBeVisible();
-    expect(screen.getByRole('figure', { name: IMPACT_FOREST_PLOT_TITLE })).toBeVisible();
+    const figure = screen.getByRole('figure', { name: IMPACT_FOREST_PLOT_TITLE });
+    expect(within(figure).getByText(IMPACT_FOREST_PLOT_TITLE)).toBeVisible();
+    expect(
+      within(figure).getByRole('button', { name: impactPlotInfoLabel(IMPACT_FOREST_PLOT_TITLE) }),
+    ).toBeVisible();
     expect(screen.queryByText(IMPACT_FOREST_PLOT_X_AXIS_TITLE)).toBeNull();
     expect(fixture.debugElement.query(By.directive(ForestPlotDirective))).toBeNull();
   });

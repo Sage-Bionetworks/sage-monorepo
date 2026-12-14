@@ -17,10 +17,10 @@ import userEvent from '@testing-library/user-event';
 import { MessageService } from 'primeng/api';
 import { NEVER, Observable, of, Subject, throwError } from 'rxjs';
 import { EqtlComparisonToolService } from '../../services/eqtl-comparison-tool.service';
-import { IMPACT_BOXPLOT_TITLE_PREFIX } from '../impact/boxplot/impact-boxplot.constants';
+import { impactBoxplotTitle } from '../impact/boxplot/impact-boxplot.constants';
 import { IMPACT_DETAIL_FIELDS, ImpactDetails } from '../impact/details/impact-details.component';
 import { IMPACT_FOREST_PLOT_TITLE } from '../impact/forest-plot/impact-forest-plot.constants';
-import { impactPlotLoadingLabel } from '../impact/impact-plot-loading';
+import { impactPlotLoadingLabel } from '../impact/impact-plot-labels';
 import { LEGEND_CELL_CLASSES_TITLE } from '../legend/legend.constants';
 import {
   EQTL_PHENOTYPE_ERROR_MESSAGE,
@@ -53,7 +53,7 @@ const astrocyteSubclass = resolveCellSubclass('astro');
 const microgliaSubclass = resolveCellSubclass('micropvm');
 
 const astrocytePlotLoadingLabels = [
-  impactPlotLoadingLabel(`${IMPACT_BOXPLOT_TITLE_PREFIX} (${astrocyteSubclass.name})`),
+  impactPlotLoadingLabel(impactBoxplotTitle(astrocyteSubclass.name)),
   impactPlotLoadingLabel(IMPACT_FOREST_PLOT_TITLE),
 ];
 
@@ -108,7 +108,7 @@ function queryImpactPlots() {
   const impactPanel = screen.getByRole('tabpanel');
   return {
     boxplot: within(impactPanel).queryByRole('figure', {
-      name: `${IMPACT_BOXPLOT_TITLE_PREFIX} (${astrocyteSubclass.name})`,
+      name: impactBoxplotTitle(astrocyteSubclass.name),
     }),
     forestPlot: within(impactPanel).queryByRole('figure', { name: IMPACT_FOREST_PLOT_TITLE }),
   };
@@ -227,7 +227,7 @@ describe('SidebarComponent', () => {
       cellTypeId: microgliaEqtl.cell_type_id,
     });
     expect(getPlotLoadingStatusNames()).toEqual([
-      impactPlotLoadingLabel(`${IMPACT_BOXPLOT_TITLE_PREFIX} (${microgliaSubclass.name})`),
+      impactPlotLoadingLabel(impactBoxplotTitle(microgliaSubclass.name)),
       impactPlotLoadingLabel(IMPACT_FOREST_PLOT_TITLE),
     ]);
   });
