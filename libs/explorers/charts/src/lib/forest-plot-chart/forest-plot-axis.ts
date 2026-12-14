@@ -13,8 +13,8 @@ function toCssFontSize(fontSize: string | number): string {
 }
 
 // ECharts sizes the plot around its widest y-axis label (containLabel), measuring bold labels in
-// bold. Giving every label the widest bold width keeps the plot from shifting when a label turns
-// bold on hover. Returns undefined where text can't be measured.
+// bold. Giving every label the widest bold width keeps the plot from shifting when the selected
+// label changes. Returns undefined where text can't be measured.
 export function measureWidestBoldLabel(
   categories: string[],
   yAxisTickLabelStyle: AxisTickLabelStyle | undefined,
@@ -65,13 +65,10 @@ export function computeXTickPositions(xMin: number, xMax: number, interval: numb
 // width set on these styles; ECharts ignores a plain label's `width` when sizing the plot.
 export const Y_AXIS_LABEL_STYLE_NAMES = { regular: 'regular', bold: 'bold' } as const;
 
-export function buildBoldYAxisLabelFormatter(
-  boldCategories: (string | null | undefined)[],
-): (category: string) => string {
+export function buildBoldYAxisLabelFormatter(boldCategory: string): (category: string) => string {
   return (category: string) => {
-    const styleName = boldCategories.includes(category)
-      ? Y_AXIS_LABEL_STYLE_NAMES.bold
-      : Y_AXIS_LABEL_STYLE_NAMES.regular;
+    const styleName =
+      category === boldCategory ? Y_AXIS_LABEL_STYLE_NAMES.bold : Y_AXIS_LABEL_STYLE_NAMES.regular;
     return `{${styleName}|${category}}`;
   };
 }
@@ -188,8 +185,8 @@ export function buildYAxis(
       ...tooltip,
       show: Boolean(yAxisLabelTooltipFormatter),
       ...(yAxisLabelTooltipFormatter && {
-        // ECharts passes the formatted label as `name` (rich-text markup like `{b|ACC}` when
-        // the label is bold) and the raw category as `value`.
+        // ECharts passes the formatted label as `name` (rich-text markup such as `{bold|ACC}`
+        // when a label formatter is set) and the raw category as `value`.
         formatter: (params: CallbackDataParams) => yAxisLabelTooltipFormatter(String(params.value)),
       }),
     },
