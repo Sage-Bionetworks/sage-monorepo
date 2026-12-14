@@ -9,6 +9,8 @@ export const CAPPED_POINT_SYMBOL_SIZE = 12;
 export const CAPPED_POINT_SPACING_PX = 15;
 export const CAPPED_POINT_SERIES_NAME_SUFFIX = ' above y-axis max';
 export const AUTO_Y_AXIS_MARGIN = '5%';
+export const BOXPLOT_MIN_BOX_WIDTH_PX = 7;
+export const BOXPLOT_DEFAULT_MAX_BOX_WIDTH_PX = 115;
 
 export const DARK_TOOLTIP: TooltipOption = {
   confine: true,

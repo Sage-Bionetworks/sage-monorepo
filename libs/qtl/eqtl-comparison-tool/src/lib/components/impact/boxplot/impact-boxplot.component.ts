@@ -15,6 +15,7 @@ import {
   IMPACT_BOXPLOT_COLORS,
   IMPACT_BOXPLOT_PLOT_AREA_MARGINS,
   IMPACT_BOXPLOT_TITLE_PREFIX,
+  impactBoxplotMaxBoxWidthPx,
 } from './impact-boxplot.constants';
 import { impactPlotLoadingLabel } from '../impact-plot-loading';
 
@@ -33,6 +34,9 @@ export class ImpactBoxplotComponent {
   protected readonly titlePrefix = IMPACT_BOXPLOT_TITLE_PREFIX;
   protected readonly chartHeight = IMPACT_BOXPLOT_CHART_HEIGHT_PX;
   protected readonly plotAreaMargins = IMPACT_BOXPLOT_PLOT_AREA_MARGINS;
+  protected readonly maxBoxWidth = computed(() =>
+    impactBoxplotMaxBoxWidthPx(this.expressionSummaries().length),
+  );
   protected readonly laneBackgroundColors = [...IMPACT_BOXPLOT_COLORS.laneBackgrounds];
   protected readonly axisTickLabelStyle: AxisTickLabelStyle = {
     fontSize: '12px',
