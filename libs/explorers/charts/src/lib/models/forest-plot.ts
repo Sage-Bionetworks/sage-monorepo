@@ -29,7 +29,12 @@ export interface ForestPlotProps {
   yAxisCategories?: string[]; // controls display order
   /** If defined, renders this category's y-axis tick label bold, independent of row hover. */
   selectedYAxisCategory?: string;
-  // Receives the category label string directly (ECharts params unwrapped internally)
+  /**
+   * If defined, turns on a tooltip for each y-axis label, pinned above the hovered label's text and
+   * kept inside the browser window. Receives the label's category string and returns the tooltip
+   * content. Setting it also appends the chart's single tooltip element to the page body and gives
+   * it TOOLTIP_NOTCH_CLASS, so point tooltips are appended to the body too.
+   */
   yAxisLabelTooltipFormatter?: (category: string) => string;
   pointTooltipFormatter?: (item: ForestPlotItem) => string;
   defaultLineColor?: string;
