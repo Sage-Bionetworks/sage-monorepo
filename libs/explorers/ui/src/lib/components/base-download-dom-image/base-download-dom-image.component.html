@@ -1,15 +1,19 @@
 <p-button
   class="base-download-dom-image-action-button"
+  [class.base-download-dom-image-action-button-fluid]="buttonFluid()"
   type="button"
   rounded="true"
   size="small"
   (click)="op.toggle($event)"
-  [variant]="buttonLabel() ? 'text' : undefined"
+  [variant]="actionButtonVariant()"
+  [fluid]="buttonFluid()"
   [disabled]="disabled()"
   [pTooltip]="buttonTooltip()"
   tooltipPosition="top"
 >
-  <fa-icon [icon]="downloadIcon"></fa-icon>
+  @if (showButtonIcon()) {
+    <fa-icon [icon]="downloadIcon"></fa-icon>
+  }
   {{ buttonLabel() }}
 </p-button>
 <p-popover

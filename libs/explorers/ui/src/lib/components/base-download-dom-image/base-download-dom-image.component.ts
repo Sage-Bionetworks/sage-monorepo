@@ -13,7 +13,7 @@ import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faDownload, faSpinner } from '@fortawesome/free-solid-svg-icons';
 import { DownloadNote } from '@sagebionetworks/explorers/models';
 import { LoggerService, ToastNotificationService } from '@sagebionetworks/explorers/services';
-import { ButtonModule } from 'primeng/button';
+import { Button, ButtonModule } from 'primeng/button';
 import { Popover, PopoverModule } from 'primeng/popover';
 import { RadioButtonModule } from 'primeng/radiobutton';
 import { TooltipModule } from 'primeng/tooltip';
@@ -43,12 +43,19 @@ export class BaseDownloadDomImageComponent {
   modalButtonLabel = input('Download');
   buttonLabel = input('Download');
   buttonTooltip = input('');
+  buttonVariant = input<Button['variant']>();
+  buttonFluid = input(false);
+  showButtonIcon = input(true);
   note = input<DownloadNote>();
   filename = input.required();
   performDownload = input.required<(fileType: string) => Promise<void>>();
   hasCsvDownload = input<boolean>(false);
   hasImageDownload = input<boolean>(true);
   disabled = input<boolean>(false);
+
+  readonly actionButtonVariant = computed(
+    () => this.buttonVariant() ?? (this.buttonLabel() ? 'text' : undefined),
+  );
 
   downloadIcon = faDownload;
   spinnerIcon = faSpinner;

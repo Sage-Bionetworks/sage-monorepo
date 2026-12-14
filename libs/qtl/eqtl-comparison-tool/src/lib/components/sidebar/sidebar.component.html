@@ -58,17 +58,30 @@
       @if (selectedEqtlView(); as eqtl) {
         <qtl-eqtl-comparison-tool-impact-details [details]="eqtl.impactDetails" />
         @let plotData = impactPlotData();
-        <qtl-eqtl-comparison-tool-impact-boxplot
-          class="sidebar-impact-boxplot"
-          [cellSubclass]="eqtl.cellSubclass"
-          [expressionSummaries]="plotData?.expressionSummaries ?? []"
-          [isLoading]="!plotData"
-        />
-        <qtl-eqtl-comparison-tool-impact-forest-plot
-          class="sidebar-impact-forest-plot"
-          [selectedCellClassId]="eqtl.cellSubclass.cellClassId"
-          [effectSizes]="plotData?.effectSizes ?? []"
-          [isLoading]="!plotData"
+        <div class="sidebar-impact-plots">
+          <qtl-eqtl-comparison-tool-impact-boxplot
+            #impactBoxplot
+            [cellSubclass]="eqtl.cellSubclass"
+            [expressionSummaries]="plotData?.expressionSummaries ?? []"
+            [isLoading]="!plotData"
+          />
+          <qtl-eqtl-comparison-tool-impact-forest-plot
+            #impactForestPlot
+            [selectedCellClassId]="eqtl.cellSubclass.cellClassId"
+            [effectSizes]="plotData?.effectSizes ?? []"
+            [isLoading]="!plotData"
+          />
+        </div>
+        <explorers-download-dom-images-zip
+          class="sidebar-impact-download-button"
+          [domFiles]="impactPlotDomFiles()"
+          [filename]="eqtl.impactPlotsFilename"
+          [downloadImagePaddingPx]="impactPlotDownloadImagePaddingPx"
+          [buttonLabel]="impactPlotsDownloadButtonLabel"
+          buttonVariant="outlined"
+          [buttonFluid]="true"
+          [showButtonIcon]="false"
+          [disabled]="!hasImpactPlotData()"
         />
         <!-- TODO: add the remaining impact tab content (EX-73) -->
       } @else {

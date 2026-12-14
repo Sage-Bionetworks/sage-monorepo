@@ -1,4 +1,5 @@
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
+import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import {
   ComparisonToolService,
@@ -9,6 +10,7 @@ import {
   SourceLogger,
 } from '@sagebionetworks/explorers/services';
 import { provideLoadingIconColors } from '@sagebionetworks/explorers/testing';
+import { DOWNLOAD_ALL_LABEL, DownloadDomImagesZipComponent } from '@sagebionetworks/explorers/ui';
 import { Eqtl, EqtlPhenotype, EqtlPhenotypeService } from '@sagebionetworks/qtl/api-client';
 import { eqtlMock, eqtlPhenotypeMock } from '@sagebionetworks/qtl/testing';
 import { formatGenomicLocation, resolveCellSubclass } from '@sagebionetworks/qtl/util';
@@ -24,6 +26,7 @@ import { impactPlotLoadingLabel } from '../impact/impact-plot-loading';
 import { LEGEND_CELL_CLASSES_TITLE } from '../legend/legend.constants';
 import {
   EQTL_PHENOTYPE_ERROR_MESSAGE,
+  IMPACT_PLOTS_DOWNLOAD_BUTTON_LABEL,
   SIDEBAR_CHICLET_LIST_ARIA_LABEL,
   SIDEBAR_NO_DATA_MESSAGE,
   SIDEBAR_TABS,
@@ -56,6 +59,10 @@ const astrocytePlotLoadingLabels = [
   impactPlotLoadingLabel(`${IMPACT_BOXPLOT_TITLE_PREFIX} (${astrocyteSubclass.name})`),
   impactPlotLoadingLabel(IMPACT_FOREST_PLOT_TITLE),
 ];
+
+const astrocytePlotsFilename = `${eqtlMock.variant}_${eqtlMock.gene_symbol}_${eqtlMock.cell_subclass_short}`;
+const microgliaPlotsFilename = `${microgliaEqtl.variant}_${microgliaEqtl.gene_symbol}_${microgliaEqtl.cell_subclass_short}`;
+const toFilenamePart = (title: string) => title.replaceAll(' ', '_');
 
 const PHENOTYPE_REQUEST_URL = 'https://xqtlexplorer.adknowledgeportal.org/api/v1/eqtl-phenotype';
 
@@ -101,7 +108,21 @@ async function setup({
     await component.fixture.whenStable();
   };
   await loadRows(rows);
-  return { component, comparisonToolService, mockEqtlPhenotypeService, loadRows, selectRow };
+  const getPlotsDownload = (): DownloadDomImagesZipComponent =>
+    component.fixture.debugElement.query(By.directive(DownloadDomImagesZipComponent))
+      .componentInstance;
+  return {
+    component,
+    comparisonToolService,
+    mockEqtlPhenotypeService,
+    loadRows,
+    selectRow,
+    getPlotsDownload,
+  };
+}
+
+function queryPlotsDownloadButton(): HTMLElement | null {
+  return screen.queryByRole('button', { name: IMPACT_PLOTS_DOWNLOAD_BUTTON_LABEL });
 }
 
 function queryImpactPlots() {
@@ -264,6 +285,68 @@ describe('SidebarComponent', () => {
     expect(queryImpactPlots().boxplot).toBeVisible();
     expect(queryImpactPlots().forestPlot).toBeVisible();
     expect(getPlotLoadingStatusNames()).toEqual([]);
+  });
+
+  it('offers a download button once the plots load', async () => {
+    await setup();
+    expect(queryPlotsDownloadButton()).toBeEnabled();
+  });
+
+  it('disables the download button while the plots load', async () => {
+    await setup({ phenotypeResponse: NEVER });
+    expect(queryPlotsDownloadButton()).toBeDisabled();
+  });
+
+  it('disables the download button when the selected row has no plot data (404)', async () => {
+    jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+    await setup({
+      phenotypeResponse: throwError(() => buildPhenotypeRequestError(HttpStatusCode.NotFound)),
+    });
+    expect(queryPlotsDownloadButton()).toBeDisabled();
+  });
+
+  it('keeps the download button enabled when only the forest plot has data', async () => {
+    await setup({ phenotypeResponse: of({ ...eqtlPhenotypeMock, expression_summaries: [] }) });
+    expect(queryPlotsDownloadButton()).toBeEnabled();
+  });
+
+  it('hides the download button when no row is selected', async () => {
+    await setup({ rows: [] });
+    expect(queryPlotsDownloadButton()).toBeNull();
+  });
+
+  it('passes both plots, with their titles, to the plots download, named for the variant, gene and cell subclass', async () => {
+    const { getPlotsDownload } = await setup();
+    const { boxplot, forestPlot } = queryImpactPlots();
+    const [boxplotFile, forestPlotFile] = getPlotsDownload().domFiles();
+
+    expect(getPlotsDownload().filename()).toBe(astrocytePlotsFilename);
+    expect(boxplotFile.filename).toBe(
+      `${astrocytePlotsFilename}_${toFilenamePart(IMPACT_BOXPLOT_TITLE_PREFIX)}`,
+    );
+    expect(boxplotFile.target).toContainElement(boxplot);
+    expect(forestPlotFile.filename).toBe(
+      `${astrocytePlotsFilename}_${toFilenamePart(IMPACT_FOREST_PLOT_TITLE)}`,
+    );
+    expect(forestPlotFile.target).toContainElement(forestPlot);
+  });
+
+  it('names the plots download for the newly selected row on a row switch', async () => {
+    const { getPlotsDownload, selectRow } = await setup({ rows: [eqtlMock, microgliaEqtl] });
+    await selectRow(microgliaEqtl.composite_id);
+    expect(getPlotsDownload().filename()).toBe(microgliaPlotsFilename);
+  });
+
+  it('offers only PNG and JPEG images in the plots download dialog, with a Download All button', async () => {
+    const user = userEvent.setup();
+    await setup();
+
+    await user.click(screen.getByRole('button', { name: IMPACT_PLOTS_DOWNLOAD_BUTTON_LABEL }));
+
+    expect(screen.getByRole('radio', { name: 'PNG' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'JPEG' })).toBeInTheDocument();
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: DOWNLOAD_ALL_LABEL })).toBeEnabled();
   });
 
   it('renders the Impact and Legend tab headers', async () => {

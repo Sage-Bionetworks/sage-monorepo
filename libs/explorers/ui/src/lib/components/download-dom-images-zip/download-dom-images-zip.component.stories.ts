@@ -1,6 +1,10 @@
 import { Component, ElementRef, ViewChild } from '@angular/core';
 import { Meta, StoryObj } from '@storybook/angular';
-import { DownloadDomImagesZipComponent } from './download-dom-images-zip.component';
+import { Button } from 'primeng/button';
+import {
+  DOWNLOAD_ALL_LABEL,
+  DownloadDomImagesZipComponent,
+} from './download-dom-images-zip.component';
 
 @Component({
   selector: 'explorers-download-dom-images-zip-wrapper',
@@ -12,6 +16,11 @@ import { DownloadDomImagesZipComponent } from './download-dom-images-zip.compone
           { target: plot2, filename: 'plot2' },
         ]"
         [filename]="filename"
+        [buttonLabel]="buttonLabel"
+        [buttonVariant]="buttonVariant"
+        [buttonFluid]="buttonFluid"
+        [showButtonIcon]="showButtonIcon"
+        [disabled]="disabled"
       />
       <div
         #plot
@@ -35,6 +44,11 @@ class StorybookDownloadDomImagesZipWrapper {
   @ViewChild('plot2', { static: true }) plot2Ref!: ElementRef<HTMLElement>;
 
   filename = 'my-plots-zip';
+  buttonLabel = DOWNLOAD_ALL_LABEL;
+  buttonVariant: Button['variant'] = undefined;
+  buttonFluid = false;
+  showButtonIcon = true;
+  disabled = false;
 }
 
 const meta: Meta<StorybookDownloadDomImagesZipWrapper> = {
@@ -47,5 +61,22 @@ type Story = StoryObj<StorybookDownloadDomImagesZipWrapper>;
 export const Default: Story = {
   args: {
     filename: 'many-plots',
+  },
+};
+
+export const OutlinedFullWidthWithoutIcon: Story = {
+  args: {
+    filename: 'rs2120461_RERE_Astro',
+    buttonLabel: 'Download Selected Variant',
+    buttonVariant: 'outlined',
+    buttonFluid: true,
+    showButtonIcon: false,
+  },
+};
+
+export const Disabled: Story = {
+  args: {
+    ...OutlinedFullWidthWithoutIcon.args,
+    disabled: true,
   },
 };

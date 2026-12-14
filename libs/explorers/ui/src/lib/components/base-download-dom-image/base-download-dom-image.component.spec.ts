@@ -50,6 +50,35 @@ describe('BaseDownloadDomImageComponent', () => {
     expect(element.querySelector('button')).toBeDisabled();
   });
 
+  it('should render a text button when labeled and no variant is given', () => {
+    const button = element.querySelector('button');
+
+    expect(button).toHaveClass('p-button-text');
+    expect(button).not.toHaveClass('p-button-fluid');
+  });
+
+  it('should render a full-width button in the given variant', () => {
+    fixture.componentRef.setInput('buttonVariant', 'outlined');
+    fixture.componentRef.setInput('buttonFluid', true);
+    fixture.detectChanges();
+
+    const button = element.querySelector('button');
+    expect(button).toHaveClass('p-button-outlined');
+    expect(button).toHaveClass('p-button-fluid');
+    expect(button).not.toHaveClass('p-button-text');
+  });
+
+  it('should show the download icon by default', () => {
+    expect(element.querySelector('button fa-icon')).toBeInTheDocument();
+  });
+
+  it('should hide the download icon when asked to', () => {
+    fixture.componentRef.setInput('showButtonIcon', false);
+    fixture.detectChanges();
+
+    expect(element.querySelector('button fa-icon')).not.toBeInTheDocument();
+  });
+
   it('should not perform a download when disabled', async () => {
     const performDownload = jest.fn().mockResolvedValue(undefined);
     fixture.componentRef.setInput('performDownload', performDownload);

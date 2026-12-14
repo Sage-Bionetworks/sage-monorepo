@@ -5,8 +5,9 @@ import { BaseDownloadDomImageComponent } from '../base-download-dom-image/base-d
 import { captureDomToBlob, csvDataToBlob, CSV_MIME_TYPE } from '@sagebionetworks/explorers/util';
 import {
   FILE_TYPE_CSV,
-  FILE_TYPE_JPEG,
-  FILE_TYPE_PNG,
+  IMAGE_FILE_TYPE_MIME_TYPES,
+  ImageFileType,
+  isImageFileType,
 } from '../base-download-dom-image/file-types';
 
 @Component({
@@ -29,7 +30,7 @@ export class DownloadDomImageComponent {
   disabled = input<boolean>(false);
 
   performDownload = async (fileType: string): Promise<void> => {
-    if (fileType === FILE_TYPE_JPEG || fileType === FILE_TYPE_PNG) {
+    if (isImageFileType(fileType)) {
       await this.downloadImage(fileType);
     }
     if (fileType === FILE_TYPE_CSV) {
@@ -37,10 +38,10 @@ export class DownloadDomImageComponent {
     }
   };
 
-  downloadImage = async (fileType: string): Promise<void> => {
+  downloadImage = async (fileType: ImageFileType): Promise<void> => {
     const target = this.target();
     const paddingPx = this.downloadImagePaddingPx() ?? 0;
-    const blob = await captureDomToBlob(target, paddingPx);
+    const blob = await captureDomToBlob(target, IMAGE_FILE_TYPE_MIME_TYPES[fileType], paddingPx);
     if (!blob) {
       // throwing keeps the popover open and surfaces the base component's error message
       throw new Error(`Failed to capture the plot image for download: ${this.filename()}`);

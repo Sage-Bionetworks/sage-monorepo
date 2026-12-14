@@ -1,9 +1,13 @@
 <explorers-base-download-dom-image
   [filename]="filename()"
   heading="Download each plot as:"
-  modalButtonLabel="Download All"
+  [modalButtonLabel]="modalButtonLabel"
   [performDownload]="performDownload"
-  buttonLabel="Download All"
+  [buttonLabel]="buttonLabel()"
+  [buttonVariant]="buttonVariant()"
+  [buttonFluid]="buttonFluid()"
+  [showButtonIcon]="showButtonIcon()"
   [hasCsvDownload]="hasCsvDownload()"
   [hasImageDownload]="hasImageDownload()"
+  [disabled]="disabled()"
 />
