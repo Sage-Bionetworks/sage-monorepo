@@ -1,8 +1,8 @@
 import { EChartsOption } from 'echarts';
 import { CallbackDataParams } from 'echarts/types/dist/shared';
 import { DEFAULT_COLOR } from '../constants';
-import { forestPlotItems } from '../mocks';
-import { ForestPlotItem, ForestPlotProps, RowHoverHighlightStyle } from '../models';
+import { forestPlotItems, forestPlotRowHoverHighlightStyle } from '../mocks';
+import { ForestPlotItem, ForestPlotProps } from '../models';
 import { GRID_TOP } from '../point-plot-defaults';
 import { initChart, setNoDataOption } from '../utils';
 import { APP_FONT_FAMILY_PROPERTY, getChartFontFamily } from '../utils/chart-font';
@@ -210,10 +210,6 @@ describe('measureWidestBoldLabel', () => {
 });
 
 describe('ForestPlotChart', () => {
-  const rowHoverHighlightStyle: RowHoverHighlightStyle = {
-    backgroundColor: 'rgba(158, 158, 158, 0.15)',
-    thickness: 13,
-  };
   const updateAxisPointerEvent = 'updateAxisPointer';
   const mockSetOption = jest.fn();
   const mockDispose = jest.fn();
@@ -644,7 +640,7 @@ describe('ForestPlotChart', () => {
     });
 
     it('configures a y-axis line axisPointer when rowHoverHighlightStyle is provided', () => {
-      makeChart({ rowHoverHighlightStyle });
+      makeChart({ rowHoverHighlightStyle: forestPlotRowHoverHighlightStyle });
       const yAxis = getOption().yAxis as {
         axisPointer: {
           show: boolean;
@@ -654,12 +650,14 @@ describe('ForestPlotChart', () => {
       };
       expect(yAxis.axisPointer.show).toBe(true);
       expect(yAxis.axisPointer.type).toBe('line');
-      expect(yAxis.axisPointer.lineStyle.width).toBe(rowHoverHighlightStyle.thickness);
-      expect(yAxis.axisPointer.lineStyle.color).toBe(rowHoverHighlightStyle.backgroundColor);
+      expect(yAxis.axisPointer.lineStyle.width).toBe(forestPlotRowHoverHighlightStyle.thickness);
+      expect(yAxis.axisPointer.lineStyle.color).toBe(
+        forestPlotRowHoverHighlightStyle.backgroundColor,
+      );
     });
 
     it('enables a top-level axisPointer with mousemove trigger for row hover', () => {
-      makeChart({ rowHoverHighlightStyle });
+      makeChart({ rowHoverHighlightStyle: forestPlotRowHoverHighlightStyle });
       const axisPointer = getOption().axisPointer as { show: boolean; triggerOn: string };
       expect(axisPointer.show).toBe(true);
       expect(axisPointer.triggerOn).toBe('mousemove');
@@ -673,7 +671,7 @@ describe('ForestPlotChart', () => {
     });
 
     it('keeps every y-axis label regular when row hover is enabled without a selected category', () => {
-      makeChart({ rowHoverHighlightStyle });
+      makeChart({ rowHoverHighlightStyle: forestPlotRowHoverHighlightStyle });
       const yAxis = getOption().yAxis as { axisLabel: { formatter?: unknown; rich?: unknown } };
       expect(yAxis.axisLabel.formatter).toBeUndefined();
       expect(yAxis.axisLabel.rich).toBeUndefined();
@@ -681,7 +679,10 @@ describe('ForestPlotChart', () => {
     });
 
     it.each([
-      { rowHover: 'enabled', rowHoverProps: { rowHoverHighlightStyle } },
+      {
+        rowHover: 'enabled',
+        rowHoverProps: { rowHoverHighlightStyle: forestPlotRowHoverHighlightStyle },
+      },
       { rowHover: 'disabled', rowHoverProps: {} },
     ])(
       'bolds only the selected y-axis category when row hover is $rowHover',
