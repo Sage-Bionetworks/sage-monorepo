@@ -126,13 +126,14 @@ gh pr create --title "<title>" --body-file tmp/pr-description/<TICKET>.md \
 For an existing PR, use its URL so `gh` can't pick the wrong repository. Start from the live body, so other people's edits and earlier uploads survive:
 
 ```bash
-printf '%s' "$(gh pr view <pr-url> --json body --jq .body)" > tmp/pr-description/<TICKET>.md
+body="$(gh pr view <pr-url> --json body --jq .body)" && printf '%s' "$body" > tmp/pr-description/<TICKET>.md
 # Edit the file: add references, or point one upload back at the new local file.
 gh pr edit <pr-url> --body-file tmp/pr-description/<TICKET>.md \
   --attach tmp/pr-description/<TICKET>-media/1-selected-row.png
 ```
 
-- `printf '%s' "$(…)"` drops the newline `--jq` adds, so repeated edits don't pile up blank lines.
+- If the read fails, stop and don't run `gh pr edit`. The `&&` skips writing the file, so the file doesn't hold the live body. Editing from it would replace the description and its earlier uploads.
+- `$(…)` drops the newline `--jq` adds, and `printf '%s'` doesn't add one back, so repeated edits don't pile up blank lines.
 - To replace an image, change its `https://github.com/user-attachments/assets/…` link back to the new file's local path, and attach only that file. The other uploaded links stay as they are.
 - To replace a video, replace its whole link line with `![caption](<new video path>)`, in a paragraph of its own. An uploaded video is a bare link on its own line, not an image reference.
 - `gh pr edit --body-file` replaces the whole description, so an edit someone makes between your `view` and your `edit` is lost. Run the two back to back.
@@ -162,7 +163,7 @@ What the errors mean:
 
 - `attaching files requires write access to the repository`: tell the user. Don't work around it.
 - `could not determine which repository to attach files to`: `gh` resolved the wrong repository. Check `--repo` and `GH_REPO`.
-- `error connecting to uploads.github.com`: the network blocks GitHub's upload host, so assume nothing uploaded. A sandbox has to allow `uploads.github.com` as well as `api.github.com`.
+- `error connecting to uploads.github.com`: `gh` couldn't reach GitHub's upload host. Files that uploaded before the error are kept, so recover with the steps above and attach only the references that still show a local path. A sandbox has to allow `uploads.github.com` as well as `api.github.com`.
 
 Fallback: give the user the media folder path, and ask them to drag each file onto the PR page. In VS Code, they download the files from the Explorer first (right-click, then Download). Dragging straight from VS Code inserts a broken `vscode-remote://` link.
 
