@@ -64,4 +64,4 @@ This deletes the skill folder and its lock entry. Delete its `.prettierignore` l
 
 - Never edit a pinned skill's files. Its lock hash means "identical to the source", and `check` reports any edit. To change one, contribute to its source, or author a skill in this repo under a different name.
 - Never edit `skills-lock.json` directly. The CLI rewrites it, with its keys sorted alphabetically, on every add, update, and remove.
-- `pnpx skills@1.11.0 list` shows each skill as `tracked` (pinned and matching the lock), `modified` (pinned but edited), or `untracked` (authored here).
+- `pnpx skills@1.11.0 list` shows each pinned skill's source repo, marks it `modified` when its files differ from the lock, and shows `untracked` for skills authored here.
