@@ -19,7 +19,7 @@ The `gh` skill's "Attaching images and videos" section documents the flag itself
 - `gh` 2.103.2 or later (`gh --version`), the version in the devcontainer and the one this flow was tested on. If it's older, stop and ask the user to upgrade.
 - Write access to the repository the PR is opened against. For a PR from a fork, that is the upstream repository.
 - Run every `gh` command from the repository root.
-- For videos with a visible cursor, Playwright 1.64 or later (`@playwright/test` in `package.json`).
+- For videos, Playwright 1.64 or later (`@playwright/test` in `package.json`), for `page.screencast` and its cursor.
 
 ## Before you capture
 
@@ -28,7 +28,7 @@ Anyone with the link can open media uploaded to a public repository, and removin
 ## 1. Capture
 
 - Use screenshots (`.png`) for static UI and videos (`.webm`) for interactions and animations. Don't use GIFs.
-- Save the files you will attach in `tmp/pr-description/<TICKET>-media/` (`tmp/` is gitignored), numbered in the order they appear in the body: `1-selected-row.png`, `2-row-switch.webm`. Keep capture scripts and raw recordings in a separate folder, such as `tmp/pr-description/<TICKET>-capture/`.
+- Save the files you will attach in `tmp/pr-description/<TICKET>-media/` (`tmp/` is gitignored), numbered in the order they appear in the body: `1-selected-row.png`, `2-row-switch.webm`. Keep capture scripts in a separate folder, such as `tmp/pr-description/<TICKET>-capture/`.
 - Name files with letters, numbers, `.`, `-` and `_` only. A space breaks the reference, and a colon (as in a timestamp) can be read as a URL scheme.
 - File names are public. GitHub shows a video's file name in its player, so keep names descriptive, with nothing private in them.
 - Keep images under 10 MiB and videos under 100 MiB.
@@ -38,20 +38,13 @@ Anyone with the link can open media uploaded to a public repository, and removin
 Run a capture script from the repository root with `node`, so `@playwright/test` resolves from the root `node_modules`. If the browser is missing, run `npx playwright install chromium`.
 
 ```js
-import { chromium } from '@playwright/test';
+import { chromium, expect } from '@playwright/test';
 
 const mediaDir = 'tmp/pr-description/EX-123-media';
 const viewport = { width: 1600, height: 1200 };
 
 const browser = await chromium.launch();
-const context = await browser.newContext({
-  viewport,
-  recordVideo: {
-    dir: 'tmp/pr-description/EX-123-capture',
-    size: viewport,
-    showActions: { cursor: 'pointer', style: { title: 'display: none' } },
-  },
-});
+const context = await browser.newContext({ viewport });
 await context.route(
   (url) => url.hostname.includes('sentry'),
   (route) => route.fulfill({ status: 200, body: '{}' }),
@@ -59,25 +52,34 @@ await context.route(
 
 const page = await context.newPage();
 await page.goto('http://localhost:8000/comparison/eqtl');
-await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+await expect(page.getByText('381', { exact: true })).toBeVisible();
+await expect(page.locator('explorers-loading-icon')).toHaveCount(0, { timeout: 30_000 });
+await page.keyboard.press('Escape');
+await expect(page.getByRole('dialog')).toBeHidden();
+
+await page.screencast.start({ path: `${mediaDir}/1-cell-class-filter.webm`, size: viewport });
+await page.screencast.showActions({ cursor: 'pointer', style: { title: 'display: none' } });
 await page.getByRole('button', { name: 'Filter Results' }).click();
 await page.getByRole('button', { name: 'open Cell Class filter options' }).click();
 await page.getByRole('checkbox', { name: 'Astrocyte', exact: true }).click();
-await page.screenshot({ path: `${mediaDir}/2-astrocyte-filter.png` });
+await page.getByRole('button', { name: 'close' }).filter({ visible: true }).first().click();
+await expect(page.getByText('191', { exact: true })).toBeVisible();
+await page.mouse.move(viewport.width / 2, viewport.height - 40);
+await page.waitForTimeout(1000);
+await page.screencast.stop();
 
-const video = page.video();
-await context.close();
-await video.saveAs('tmp/pr-description/EX-123-capture/raw-cell-class-filter.webm');
+await page.screencast.hideActions();
+await page.screenshot({ path: `${mediaDir}/2-astrocyte-results.png` });
 await browser.close();
 ```
 
-- `showActions` draws a cursor that moves to each element before `click()` or `hover()` acts on it, so ordinary locator calls show the cursor. Headless browsers draw no pointer without it.
+- `screencast.start()` records only what happens after it, so get the page ready first. Wait for the data and for loading spinners to clear (in the explorer apps, the spinner is `explorers-loading-icon`, which has no role), and close any tutorial or dialog. The video then opens on the first action, with nothing to trim.
+- Close a dialog with Escape when it supports that. Clicking its Close button leaves the mouse over the page behind it, and the hover highlight under that spot shows in the first frames, even after a `mouse.move()`.
+- `showActions` draws a cursor that moves to each element before `click()` or `hover()` acts on it, and follows `mouse.move()`, so ordinary locator calls show the cursor. Headless browsers draw no pointer without it.
 - `style: { title: 'display: none' }` hides the caption Playwright otherwise draws with each action's locator code.
-- A screenshot taken in a recording context includes that cursor. If it would get in the way, take still screenshots in a separate context without `recordVideo`.
+- The cursor stays on the page after `screencast.stop()`, and screenshots include it. Call `page.screencast.hideActions()` before taking stills.
 - Pick a viewport big enough for everything the video shows: wide enough that the header doesn't collapse into a menu button, and tall enough that the page doesn't scroll. A `locator.screenshot()` taken during a recording scrolls the page.
-- After you close a dialog or tutorial, move the mouse off hover-sensitive elements, so nothing in the video keeps a stray hover highlight.
-- The video is written when the context closes. After the last action, wait for its result with a web-first assertion, then hold the frame for a second, so viewers see the outcome.
-- The recording starts when the page opens, so it begins with the page loading. To trim that, use the ffmpeg build Playwright downloads (there is no system ffmpeg). Playwright 1.64 and later records VP9, and its ffmpeg encodes only VP9: `~/.cache/ms-playwright/ffmpeg-<revision>/ffmpeg-linux -v error -ss <seconds> -i raw.webm -an -c:v libvpx-vp9 -crf 30 -b:v 0 -row-mt 1 <media folder>/<n>-<name>.webm`.
+- The video is written when `screencast.stop()` resolves. Before you stop, wait for the last action's result with a web-first assertion, move the mouse off hover-sensitive elements, and hold the frame for a second, so viewers see the outcome.
 
 ## 2. Reference each file in the body
 
