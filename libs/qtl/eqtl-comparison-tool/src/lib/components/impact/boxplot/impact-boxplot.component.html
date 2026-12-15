@@ -1,10 +1,9 @@
 <figure class="impact-boxplot" [attr.aria-label]="ariaLabel()">
   <figcaption class="impact-boxplot-caption">
-    {{ titlePrefix }} <br />{{ cellSubclassLabel().beforeLastWord
-    }}<span class="impact-boxplot-caption-end"
-      >{{ cellSubclassLabel().lastWord
-      }}<explorers-popover-link [wikiParams]="wikiParams" [ariaLabel]="infoLabel()"
-    /></span>
+    <span class="impact-boxplot-title" explorersWidestLineWidth
+      >{{ titlePrefix }} <br />({{ cellSubclass().name }})</span
+    >
+    <explorers-popover-link [wikiParams]="wikiParams" [ariaLabel]="infoLabel()" />
   </figcaption>
   @if (isLoading()) {
     <div

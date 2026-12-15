@@ -7,7 +7,11 @@ import {
   TooltipStyle,
 } from '@sagebionetworks/explorers/charts';
 import { BoxplotDirective } from '@sagebionetworks/explorers/charts-angular';
-import { LoadingIconComponent, PopoverLinkComponent } from '@sagebionetworks/explorers/util';
+import {
+  LoadingIconComponent,
+  PopoverLinkComponent,
+  WidestLineWidthDirective,
+} from '@sagebionetworks/explorers/util';
 import { GenotypeExpressionSummary } from '@sagebionetworks/qtl/api-client';
 import { ResolvedCellSubclass } from '@sagebionetworks/qtl/util';
 import {
@@ -16,18 +20,13 @@ import {
   IMPACT_BOXPLOT_PLOT_AREA_MARGINS,
   IMPACT_BOXPLOT_TITLE_PREFIX,
   IMPACT_BOXPLOT_WIKI_PARAMS,
-  impactBoxplotCellSubclassLabel,
   impactBoxplotTitle,
 } from './impact-boxplot.constants';
-import {
-  impactPlotInfoLabel,
-  impactPlotLoadingLabel,
-  splitBeforeLastWord,
-} from '../impact-plot-labels';
+import { impactPlotInfoLabel, impactPlotLoadingLabel } from '../impact-plot-labels';
 
 @Component({
   selector: 'qtl-eqtl-comparison-tool-impact-boxplot',
-  imports: [BoxplotDirective, LoadingIconComponent, PopoverLinkComponent],
+  imports: [BoxplotDirective, LoadingIconComponent, PopoverLinkComponent, WidestLineWidthDirective],
   templateUrl: './impact-boxplot.component.html',
   styleUrls: ['./impact-boxplot.component.scss'],
 })
@@ -64,10 +63,6 @@ export class ImpactBoxplotComponent {
   }));
 
   protected readonly ariaLabel = computed(() => impactBoxplotTitle(this.cellSubclass().name));
-
-  protected readonly cellSubclassLabel = computed(() =>
-    splitBeforeLastWord(impactBoxplotCellSubclassLabel(this.cellSubclass().name)),
-  );
 
   protected readonly loadingLabel = computed(() => impactPlotLoadingLabel(this.ariaLabel()));
 

@@ -36,7 +36,7 @@ async function setup(cellSubclass: ResolvedCellSubclass = astrocyteSubclass) {
 describe('ImpactBoxplotComponent', () => {
   it('captions the chart with the cell subclass', async () => {
     await setup();
-    expect(screen.getByRole('figure')).toHaveTextContent(astrocyteBoxplotName);
+    expect(within(screen.getByRole('figure')).getByText(astrocyteBoxplotName)).toBeVisible();
   });
 
   it('opens the plot’s wiki from a named info button', async () => {
@@ -90,7 +90,7 @@ describe('ImpactBoxplotComponent', () => {
       screen.getByRole('status', { name: impactPlotLoadingLabel(astrocyteBoxplotName) }),
     ).toBeVisible();
     const figure = screen.getByRole('figure', { name: astrocyteBoxplotName });
-    expect(figure).toHaveTextContent(astrocyteBoxplotName);
+    expect(within(figure).getByText(astrocyteBoxplotName)).toBeVisible();
     expect(
       within(figure).getByRole('button', { name: impactPlotInfoLabel(astrocyteBoxplotName) }),
     ).toBeVisible();

@@ -1,12 +1,14 @@
 import { afterNextRender, Directive, ElementRef, inject, OnDestroy } from '@angular/core';
 
 // Components using this directive must read var(--widest-line-width) in their styles, with a
-// fallback for before the first measurement.
+// fallback for before the first measurement. The property is removed while measuring, so a style
+// may cap the host's own width with it.
 export const WIDEST_LINE_WIDTH_PROPERTY = '--widest-line-width';
 
 /**
  * Exposes the width of the host's widest rendered line of text as a CSS custom property, so styles
- * can size decorations (underlines, highlights) to the text rather than to the full element box.
+ * can size the host, or decorations such as underlines, to the text rather than to the full element
+ * box.
  */
 @Directive({
   selector: '[explorersWidestLineWidth]',
@@ -15,11 +17,28 @@ export class WidestLineWidthDirective implements OnDestroy {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   private resizeObserver?: ResizeObserver;
+  private textObserver?: MutationObserver;
+  private pendingFrame?: number;
 
   constructor() {
     afterNextRender(() => {
-      this.resizeObserver = new ResizeObserver(() => this.updateWidestLineWidth());
+      this.updateWidestLineWidth();
+
+      // A host sized from the property resizes when it is updated, and resizing an observed element
+      // inside its own resize callback is a ResizeObserver loop error, so resizes update next frame.
+      this.resizeObserver = new ResizeObserver(() => this.scheduleUpdate());
       this.resizeObserver.observe(this.element);
+      // A host capped at its widest line keeps its size when its container widens.
+      if (this.element.parentElement) this.resizeObserver.observe(this.element.parentElement);
+
+      // New text can wrap to a different widest line without resizing the host.
+      this.textObserver = new MutationObserver(() => this.updateWidestLineWidth());
+      this.textObserver.observe(this.element, {
+        characterData: true,
+        childList: true,
+        subtree: true,
+      });
+
       // A web font swap changes text metrics without necessarily resizing the host element.
       document.fonts?.ready.then(() => this.updateWidestLineWidth());
     });
@@ -27,16 +46,26 @@ export class WidestLineWidthDirective implements OnDestroy {
 
   ngOnDestroy() {
     this.resizeObserver?.disconnect();
+    this.textObserver?.disconnect();
+    if (this.pendingFrame !== undefined) cancelAnimationFrame(this.pendingFrame);
+  }
+
+  private scheduleUpdate() {
+    if (this.pendingFrame !== undefined) return;
+    this.pendingFrame = requestAnimationFrame(() => {
+      this.pendingFrame = undefined;
+      this.updateWidestLineWidth();
+    });
   }
 
   private updateWidestLineWidth() {
-    const lineWidths = this.getTextLineWidths();
-    if (lineWidths.length === 0) return;
+    const style = this.element.style;
+    const previousWidth = style.getPropertyValue(WIDEST_LINE_WIDTH_PROPERTY);
+    style.removeProperty(WIDEST_LINE_WIDTH_PROPERTY);
 
-    this.element.style.setProperty(
-      WIDEST_LINE_WIDTH_PROPERTY,
-      `${Math.ceil(Math.max(...lineWidths))}px`,
-    );
+    const lineWidths = this.getTextLineWidths();
+    const width = lineWidths.length > 0 ? `${Math.ceil(Math.max(...lineWidths))}px` : previousWidth;
+    if (width) style.setProperty(WIDEST_LINE_WIDTH_PROPERTY, width);
   }
 
   private getTextLineWidths(): number[] {

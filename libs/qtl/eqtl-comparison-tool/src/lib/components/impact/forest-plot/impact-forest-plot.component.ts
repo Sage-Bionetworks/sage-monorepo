@@ -6,13 +6,13 @@ import {
   GridLineStyle,
 } from '@sagebionetworks/explorers/charts';
 import { ForestPlotDirective } from '@sagebionetworks/explorers/charts-angular';
-import { LoadingIconComponent, PopoverLinkComponent } from '@sagebionetworks/explorers/util';
-import { CellClassEffectSize } from '@sagebionetworks/qtl/api-client';
 import {
-  impactPlotInfoLabel,
-  impactPlotLoadingLabel,
-  splitBeforeLastWord,
-} from '../impact-plot-labels';
+  LoadingIconComponent,
+  PopoverLinkComponent,
+  WidestLineWidthDirective,
+} from '@sagebionetworks/explorers/util';
+import { CellClassEffectSize } from '@sagebionetworks/qtl/api-client';
+import { impactPlotInfoLabel, impactPlotLoadingLabel } from '../impact-plot-labels';
 import { computeEffectSizeXAxis } from './impact-forest-plot-x-axis';
 import {
   IMPACT_FOREST_PLOT_CI_LINE_WIDTH_PX,
@@ -43,7 +43,12 @@ function toCategoryLabel(effectSize: CellClassEffectSize): string {
 
 @Component({
   selector: 'qtl-eqtl-comparison-tool-impact-forest-plot',
-  imports: [ForestPlotDirective, LoadingIconComponent, PopoverLinkComponent],
+  imports: [
+    ForestPlotDirective,
+    LoadingIconComponent,
+    PopoverLinkComponent,
+    WidestLineWidthDirective,
+  ],
   templateUrl: './impact-forest-plot.component.html',
   styleUrls: ['./impact-forest-plot.component.scss'],
 })
@@ -54,7 +59,6 @@ export class ImpactForestPlotComponent {
   isLoading = input(false);
 
   protected readonly title = IMPACT_FOREST_PLOT_TITLE;
-  protected readonly titleSplit = splitBeforeLastWord(IMPACT_FOREST_PLOT_TITLE);
   protected readonly loadingLabel = impactPlotLoadingLabel(IMPACT_FOREST_PLOT_TITLE);
   protected readonly wikiParams = IMPACT_FOREST_PLOT_WIKI_PARAMS;
   protected readonly infoLabel = impactPlotInfoLabel(IMPACT_FOREST_PLOT_TITLE);

@@ -58,6 +58,18 @@ export function mockDocumentFonts(): void {
   }));
 }
 
+/**
+ * jsdom has no layout, so its Range lacks getClientRects, which WidestLineWidthDirective reads.
+ * Stubs it as a range that renders no lines.
+ */
+export function mockRangeClientRects(): void {
+  mockPrototypeProperty(window.Range.prototype, 'getClientRects', () => ({
+    configurable: true,
+    writable: true,
+    value: jest.fn().mockReturnValue([]),
+  }));
+}
+
 function mockPrototypeProperty(
   prototype: object,
   property: string,

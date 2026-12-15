@@ -12,11 +12,11 @@
 }
 
 .impact-boxplot-caption {
-  @include mixins.chart-caption;
+  @include mixins.chart-caption-with-info;
 }
 
-.impact-boxplot-caption-end {
-  @include mixins.chart-caption-end-with-info;
+.impact-boxplot-title {
+  @include mixins.chart-caption-title-with-info;
 }
 
 .impact-boxplot-loading {

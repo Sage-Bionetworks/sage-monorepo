@@ -6,21 +6,21 @@
   text-align: center;
 }
 
-// Keeps a caption's last word and its info button on one line, so the button sits 4px after the
-// title however the title wraps, unlike Figma's boxplot, which puts it at the caption's edge.
-// Templates wrap the word with the button because Chrome breaks before an inline button even after
-// a no-break space or a word joiner.
-@mixin chart-caption-end-with-info {
-  white-space: nowrap;
+// The info button sits right of the title and centered on it, unlike Figma's boxplot, which puts
+// it at the caption's edge.
+@mixin chart-caption-with-info {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+}
 
-  // One line tall and top-aligned, so the button centers on its line as it would in a flex row.
-  explorers-popover-link {
-    display: inline-flex;
-    align-items: center;
-    height: 1lh;
-    margin-left: 4px;
-    vertical-align: top;
-  }
+// A wrapped title would fill the caption and push the info button to the edge, so the title is
+// capped at its widest line, which WidestLineWidthDirective measures.
+@mixin chart-caption-title-with-info {
+  @include chart-caption;
+
+  max-width: var(--widest-line-width, none);
 }
 
 @mixin chart-loading {

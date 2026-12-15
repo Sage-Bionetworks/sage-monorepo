@@ -1,10 +1,7 @@
 <figure class="impact-forest-plot" [attr.aria-label]="title">
   <figcaption class="impact-forest-plot-caption">
-    {{ titleSplit.beforeLastWord
-    }}<span class="impact-forest-plot-caption-end"
-      >{{ titleSplit.lastWord
-      }}<explorers-popover-link [wikiParams]="wikiParams" [ariaLabel]="infoLabel"
-    /></span>
+    <span class="impact-forest-plot-title" explorersWidestLineWidth>{{ title }}</span>
+    <explorers-popover-link [wikiParams]="wikiParams" [ariaLabel]="infoLabel" />
   </figcaption>
   @if (isLoading()) {
     <div
