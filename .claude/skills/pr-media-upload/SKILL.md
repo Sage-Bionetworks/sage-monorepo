@@ -73,6 +73,7 @@ await browser.close();
 
 - `showActions` draws a cursor that moves to each element before `click()` or `hover()` acts on it, so ordinary locator calls show the cursor. Headless browsers draw no pointer without it.
 - `style: { title: 'display: none' }` hides the caption Playwright otherwise draws with each action's locator code.
+- A screenshot taken in a recording context includes that cursor. If it would get in the way, take still screenshots in a separate context without `recordVideo`.
 - Pick a viewport big enough for everything the video shows: wide enough that the header doesn't collapse into a menu button, and tall enough that the page doesn't scroll. A `locator.screenshot()` taken during a recording scrolls the page.
 - After you close a dialog or tutorial, move the mouse off hover-sensitive elements, so nothing in the video keeps a stray hover highlight.
 - The video is written when the context closes. After the last action, wait for its result with a web-first assertion, then hold the frame for a second, so viewers see the outcome.
