@@ -2,7 +2,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { LoggerService } from '@sagebionetworks/explorers/services';
-import { BaseDownloadDomImageComponent } from './base-download-dom-image.component';
+import {
+  BaseDownloadDomImageComponent,
+  PREPARING_DOWNLOAD_LABEL,
+} from './base-download-dom-image.component';
 import { FILE_TYPE_PNG } from './file-types';
 import { MessageService } from 'primeng/api';
 
@@ -139,6 +142,104 @@ describe('BaseDownloadDomImageComponent', () => {
     expect(link.getAttribute('target')).toBe('_blank');
   });
 
+  describe('while a download is being prepared', () => {
+    const triggerLabel = 'Download Selected Variant';
+    const dialogButtonLabel = 'Download All';
+    let finishDownload: () => void;
+    let downloadStarted: Promise<void>;
+
+    const openDialog = () => {
+      (element.querySelector('button') as HTMLElement).click();
+      fixture.detectChanges();
+      return document.querySelector('.base-download-dom-image-panel') as HTMLElement;
+    };
+    const dialogButton = (dialog: HTMLElement) =>
+      dialog.querySelector('p-button button') as HTMLButtonElement;
+
+    beforeEach(() => {
+      let markStarted: () => void;
+      downloadStarted = new Promise((resolve) => (markStarted = resolve));
+      fixture.componentRef.setInput('buttonLabel', triggerLabel);
+      fixture.componentRef.setInput('modalButtonLabel', dialogButtonLabel);
+      fixture.componentRef.setInput(
+        'performDownload',
+        () =>
+          new Promise<void>((resolve) => {
+            finishDownload = resolve;
+            markStarted();
+          }),
+      );
+      fixture.detectChanges();
+    });
+
+    it('should tell the user the download is being prepared and stop a second click', async () => {
+      const dialog = openDialog();
+
+      const download = component.download();
+      await downloadStarted;
+      fixture.detectChanges();
+
+      expect(dialogButton(dialog)).toHaveTextContent(PREPARING_DOWNLOAD_LABEL);
+      expect(dialogButton(dialog)).toBeDisabled();
+
+      finishDownload();
+      await download;
+      fixture.detectChanges();
+
+      expect(dialogButton(dialog)).toHaveTextContent(dialogButtonLabel);
+      expect(dialogButton(dialog)).toBeEnabled();
+    });
+
+    it('should block the page outside the dialog until the download finishes', async () => {
+      const dialog = openDialog();
+
+      const download = component.download();
+      await downloadStarted;
+
+      expect(element.closest('[inert]')).toBeInTheDocument();
+      expect(dialog.closest('[inert]')).toBeNull();
+      expect(document.body.style.cursor).toBe('progress');
+
+      finishDownload();
+      await download;
+
+      expect(document.querySelector('[inert]')).toBeNull();
+      expect(document.body.style.cursor).toBe('');
+    });
+
+    it('should keep the dialog open when the page is clicked', async () => {
+      openDialog();
+
+      const download = component.download();
+      await downloadStarted;
+      fixture.detectChanges();
+      document.body.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(document.querySelector('.base-download-dom-image-panel')).toBeInTheDocument();
+
+      finishDownload();
+      await download;
+    });
+
+    it('should leave elements that were already blocked blocked', async () => {
+      const alreadyBlocked = document.createElement('div');
+      alreadyBlocked.setAttribute('inert', '');
+      document.body.appendChild(alreadyBlocked);
+      openDialog();
+
+      const download = component.download();
+      await downloadStarted;
+      finishDownload();
+      await download;
+
+      expect(alreadyBlocked).toHaveAttribute('inert');
+      alreadyBlocked.remove();
+    });
+  });
+
   it('should keep the popover open, show the error, and report it when a download throws', async () => {
     const error = jest.fn();
     TestBed.resetTestingModule();
@@ -167,5 +268,7 @@ describe('BaseDownloadDomImageComponent', () => {
       data: { fileType: FILE_TYPE_PNG },
     });
     expect(f.componentInstance.isLoading()).toBe(false);
+    expect(document.querySelector('[inert]')).toBeNull();
+    expect(document.body.style.cursor).toBe('');
   });
 });

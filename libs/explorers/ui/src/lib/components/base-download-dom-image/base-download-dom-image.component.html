@@ -19,6 +19,7 @@
 <p-popover
   #op
   styleClass="base-download-dom-image-panel"
+  [dismissable]="!isLoading()"
   (rotate)="onRotate()"
   (window:resize)="onResize()"
 >
@@ -36,12 +37,12 @@
         <label for="download-radio-{{ type.label }}">{{ type.label }}</label>
       </div>
     }
-    <div>
+    <div aria-live="polite">
       <p-button
-        [label]="modalButtonLabel()"
+        [label]="isLoading() ? preparingDownloadLabel : modalButtonLabel()"
         rounded="true"
         size="small"
-        [disabled]="disabled()"
+        [disabled]="disabled() || isLoading()"
         (click)="download()"
       >
         @if (isLoading()) {

@@ -1,9 +1,11 @@
+import { DOCUMENT } from '@angular/common';
 import {
   Component,
   computed,
   effect,
   inject,
   input,
+  Renderer2,
   signal,
   ViewChild,
   ViewEncapsulation,
@@ -23,6 +25,8 @@ interface Type {
   value: string;
   label: string;
 }
+
+export const PREPARING_DOWNLOAD_LABEL = 'Preparing download…';
 
 @Component({
   selector: 'explorers-base-download-dom-image',
@@ -59,6 +63,7 @@ export class BaseDownloadDomImageComponent {
 
   downloadIcon = faDownload;
   spinnerIcon = faSpinner;
+  protected readonly preparingDownloadLabel = PREPARING_DOWNLOAD_LABEL;
 
   types = computed(() => {
     const hasCsv = this.hasCsvDownload();
@@ -90,6 +95,8 @@ export class BaseDownloadDomImageComponent {
 
   private readonly logger = inject(LoggerService).forSource('BaseDownloadDomImageComponent');
   private readonly toastNotificationService = inject(ToastNotificationService);
+  private readonly document = inject(DOCUMENT);
+  private readonly renderer = inject(Renderer2);
 
   error = signal('');
   isLoading = signal(false);
@@ -102,6 +109,7 @@ export class BaseDownloadDomImageComponent {
 
     this.error.set('');
     this.isLoading.set(true);
+    const unblockPage = this.blockPageOutsideDialog();
 
     try {
       // Yield so the loading spinner paints before expensive DOM serialization starts
@@ -119,6 +127,7 @@ export class BaseDownloadDomImageComponent {
         data: { fileType: this.selectedType() },
       });
     } finally {
+      unblockPage();
       this.isLoading.set(false);
     }
   }
@@ -137,6 +146,24 @@ export class BaseDownloadDomImageComponent {
     this.resizeTimer = setTimeout(() => {
       this.hide();
     }, 0);
+  }
+
+  // The captured elements are live, so a click or key press elsewhere on the page could change them
+  // mid-capture. PrimeNG appends the dialog to the body, so making the body's other children inert
+  // blocks everything but the dialog. Inert elements can't be the target of pointer events, so the
+  // pointer shows the body's cursor over them.
+  private blockPageOutsideDialog(): () => void {
+    const body = this.document.body;
+    const dialog = this.popover.container ?? null;
+    const blockedElements = Array.from(body.children).filter(
+      (element) => !element.contains(dialog) && !element.hasAttribute('inert'),
+    );
+    blockedElements.forEach((element) => this.renderer.setAttribute(element, 'inert', ''));
+    this.renderer.setStyle(body, 'cursor', 'progress');
+    return () => {
+      blockedElements.forEach((element) => this.renderer.removeAttribute(element, 'inert'));
+      this.renderer.removeStyle(body, 'cursor');
+    };
   }
 
   private waitForNextPaint(): Promise<void> {
