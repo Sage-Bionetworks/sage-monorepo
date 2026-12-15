@@ -177,3 +177,4 @@ Unless the developer asks otherwise, agents write every plan as a sequence of co
 - Never run `git add`, `git commit`, or `git push`, and never open a PR (e.g. `gh pr create`). A plan's "commit N" names a scope of work, not permission to commit it.
 - When creating a branch, base it on the developer's fork, never on `Sage-Bionetworks/sage-monorepo` unless the developer asks. Remote names vary by developer, so check `git remote -v` for the remote pointing at the fork (usually `origin`) rather than assuming. The fork's `main` should be kept in sync with `upstream/main`, so if it's behind, flag it to the developer before branching.
 - If a fix falls outside the current chunk's scope, report it and ask rather than folding it in.
+- Before adding, updating, or removing a skill in `.claude/skills/`, read `.claude/rules/agent-skills.md`.
