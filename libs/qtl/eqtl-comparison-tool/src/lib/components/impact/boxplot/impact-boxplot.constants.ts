@@ -4,8 +4,12 @@ import { DEFAULT_SYNAPSE_WIKI_OWNER_ID } from '@sagebionetworks/qtl/config';
 
 export const IMPACT_BOXPLOT_TITLE_PREFIX = 'Expression by Genotype';
 
+export function impactBoxplotCellSubclassLabel(cellSubclassName: string): string {
+  return `(${cellSubclassName})`;
+}
+
 export function impactBoxplotTitle(cellSubclassName: string): string {
-  return `${IMPACT_BOXPLOT_TITLE_PREFIX} (${cellSubclassName})`;
+  return `${IMPACT_BOXPLOT_TITLE_PREFIX} ${impactBoxplotCellSubclassLabel(cellSubclassName)}`;
 }
 
 export const IMPACT_BOXPLOT_WIKI_PARAMS: SynapseWikiParams = {

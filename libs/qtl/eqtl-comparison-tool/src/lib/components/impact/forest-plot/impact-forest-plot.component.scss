@@ -11,18 +11,15 @@
   margin: 0;
 }
 
-.impact-forest-plot-caption {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  justify-content: center;
-}
-
-.impact-forest-plot-title,
+.impact-forest-plot-caption,
 .impact-forest-plot-x-axis-title {
   @include mixins.chart-caption;
 
   margin: 0;
+}
+
+.impact-forest-plot-caption-end {
+  @include mixins.chart-caption-end-with-info;
 }
 
 .impact-forest-plot-loading {

@@ -16,9 +16,14 @@ import {
   IMPACT_BOXPLOT_PLOT_AREA_MARGINS,
   IMPACT_BOXPLOT_TITLE_PREFIX,
   IMPACT_BOXPLOT_WIKI_PARAMS,
+  impactBoxplotCellSubclassLabel,
   impactBoxplotTitle,
 } from './impact-boxplot.constants';
-import { impactPlotInfoLabel, impactPlotLoadingLabel } from '../impact-plot-labels';
+import {
+  impactPlotInfoLabel,
+  impactPlotLoadingLabel,
+  splitBeforeLastWord,
+} from '../impact-plot-labels';
 
 @Component({
   selector: 'qtl-eqtl-comparison-tool-impact-boxplot',
@@ -59,6 +64,10 @@ export class ImpactBoxplotComponent {
   }));
 
   protected readonly ariaLabel = computed(() => impactBoxplotTitle(this.cellSubclass().name));
+
+  protected readonly cellSubclassLabel = computed(() =>
+    splitBeforeLastWord(impactBoxplotCellSubclassLabel(this.cellSubclass().name)),
+  );
 
   protected readonly loadingLabel = computed(() => impactPlotLoadingLabel(this.ariaLabel()));
 

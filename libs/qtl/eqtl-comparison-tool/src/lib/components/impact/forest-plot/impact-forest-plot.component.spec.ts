@@ -71,7 +71,7 @@ describe('ImpactForestPlotComponent', () => {
   it('keeps the caption but leaves out the x-axis title when there are no effect sizes', async () => {
     await setup(astrocyte, []);
     const figure = screen.getByRole('figure', { name: IMPACT_FOREST_PLOT_TITLE });
-    expect(within(figure).getByText(IMPACT_FOREST_PLOT_TITLE)).toBeVisible();
+    expect(figure).toHaveTextContent(IMPACT_FOREST_PLOT_TITLE);
     expect(within(figure).queryByText(IMPACT_FOREST_PLOT_X_AXIS_TITLE)).toBeNull();
   });
 
@@ -147,7 +147,7 @@ describe('ImpactForestPlotComponent', () => {
       screen.getByRole('status', { name: impactPlotLoadingLabel(IMPACT_FOREST_PLOT_TITLE) }),
     ).toBeVisible();
     const figure = screen.getByRole('figure', { name: IMPACT_FOREST_PLOT_TITLE });
-    expect(within(figure).getByText(IMPACT_FOREST_PLOT_TITLE)).toBeVisible();
+    expect(figure).toHaveTextContent(IMPACT_FOREST_PLOT_TITLE);
     expect(
       within(figure).getByRole('button', { name: impactPlotInfoLabel(IMPACT_FOREST_PLOT_TITLE) }),
     ).toBeVisible();
