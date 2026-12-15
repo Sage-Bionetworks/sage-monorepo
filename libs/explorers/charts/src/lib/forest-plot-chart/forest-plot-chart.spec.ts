@@ -5,6 +5,7 @@ import { forestPlotItems } from '../mocks';
 import { ForestPlotItem, ForestPlotProps } from '../models';
 import { GRID_TOP } from '../point-plot-defaults';
 import { initChart, setNoDataOption } from '../utils';
+import { ChartColorResolver } from '../utils/chart-color';
 import { APP_FONT_FAMILY_PROPERTY, getChartFontFamily } from '../utils/chart-font';
 import {
   computeXBounds,
@@ -63,11 +64,14 @@ describe('resolveItemColor', () => {
 describe('ciLineSeries', () => {
   const appFontFamily = "'DM Sans Variable', sans-serif";
 
-  type RenderedElement = { type: string; style?: { fontFamily?: string } };
+  type RenderedElement = { type: string; style?: { fontFamily?: string; fill?: string } };
   type CILineRenderItem = (params: unknown, api: unknown) => { children: RenderedElement[] };
 
   function renderCILabels(): RenderedElement[] {
-    const series = ciLineSeries({ items: forestPlotItems, showCILabels: true });
+    const series = ciLineSeries(
+      { items: forestPlotItems, showCILabels: true },
+      new ChartColorResolver(),
+    );
     const fakeApi = {
       value: (dimension: number) => [-0.5, 0.5, forestPlotItems[0].yAxisCategory][dimension],
       coord: () => [100, 50],
@@ -77,7 +81,20 @@ describe('ciLineSeries', () => {
     return rendered.children.filter((element) => element.type === 'text');
   }
 
-  afterEach(() => document.documentElement.style.removeProperty(APP_FONT_FAMILY_PROPERTY));
+  const secondaryTextProperty = '--color-text-secondary';
+  const secondaryTextColor = '#4a5056';
+
+  afterEach(() => {
+    document.documentElement.style.removeProperty(APP_FONT_FAMILY_PROPERTY);
+    document.documentElement.style.removeProperty(secondaryTextProperty);
+  });
+
+  it('draws the CI labels in the secondary text color', () => {
+    document.documentElement.style.setProperty(secondaryTextProperty, secondaryTextColor);
+    const ciLabels = renderCILabels();
+    expect(ciLabels).toHaveLength(2);
+    ciLabels.forEach((label) => expect(label.style?.fill).toBe(secondaryTextColor));
+  });
 
   it('draws the CI labels in the app font', () => {
     document.documentElement.style.setProperty(APP_FONT_FAMILY_PROPERTY, appFontFamily);
@@ -266,13 +283,13 @@ describe('ForestPlotChart', () => {
 
   describe('setOptions — no items', () => {
     it('calls setNoDataOption with textOnly by default', () => {
-      makeChart({ items: [] });
-      expect(setNoDataOption).toHaveBeenCalledWith(mockChart, 'textOnly');
+      const chart = makeChart({ items: [] });
+      expect(setNoDataOption).toHaveBeenCalledWith(mockChart, 'textOnly', chart.colors);
     });
 
     it('calls setNoDataOption with custom noDataStyle', () => {
-      makeChart({ items: [], noDataStyle: 'grayBackground' });
-      expect(setNoDataOption).toHaveBeenCalledWith(mockChart, 'grayBackground');
+      const chart = makeChart({ items: [], noDataStyle: 'grayBackground' });
+      expect(setNoDataOption).toHaveBeenCalledWith(mockChart, 'grayBackground', chart.colors);
     });
 
     it('does not call chart.setOption', () => {
@@ -444,6 +461,49 @@ describe('ForestPlotChart', () => {
       };
       const result = dotSeries.tooltip.formatter([{ dataIndex: 1 } as CallbackDataParams]);
       expect(result).toBe(`Value: ${forestPlotItems[1].value}`);
+    });
+  });
+
+  describe('setOptions -- color tokens', () => {
+    const tooltipProperty = '--color-tooltip';
+    const tooltipColor = '#63676c';
+    const gridLineProperty = '--color-gray-200';
+    const gridLineColor = '#f1f3f5';
+
+    type GridLineRenderItem = (
+      params: unknown,
+      api: unknown,
+    ) => { children: { style: { stroke: string } }[] };
+
+    beforeEach(() => {
+      document.documentElement.style.setProperty(tooltipProperty, tooltipColor);
+      document.documentElement.style.setProperty(gridLineProperty, gridLineColor);
+    });
+
+    afterEach(() => {
+      document.documentElement.style.removeProperty(tooltipProperty);
+      document.documentElement.style.removeProperty(gridLineProperty);
+    });
+
+    it('draws the tooltip in the tooltip color', () => {
+      makeChart();
+      expect((getOption().tooltip as { backgroundColor: string }).backgroundColor).toBe(
+        tooltipColor,
+      );
+    });
+
+    it('draws grid lines in the color of the token they name', () => {
+      makeChart({
+        yAxisGridLineStyle: { width: 1, color: `var(${gridLineProperty})`, type: 'solid' },
+      });
+      const [gridLineSeries] = getOption().series as { renderItem: unknown }[];
+      const rendered = (gridLineSeries.renderItem as GridLineRenderItem)(
+        { coordSys: { x: 0, y: 0, width: 100, height: 100 } },
+        { coord: () => [0, 50] },
+      );
+
+      expect(rendered.children.length).toBeGreaterThan(0);
+      rendered.children.forEach((line) => expect(line.style.stroke).toBe(gridLineColor));
     });
   });
 

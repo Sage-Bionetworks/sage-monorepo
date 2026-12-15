@@ -120,13 +120,13 @@ describe('CandlestickChart', () => {
 
   describe('setOptions -- no items', () => {
     it('calls setNoDataOption with textOnly by default', () => {
-      makeChart({ items: [] });
-      expect(setNoDataOption).toHaveBeenCalledWith(mockChart, 'textOnly');
+      const chart = makeChart({ items: [] });
+      expect(setNoDataOption).toHaveBeenCalledWith(mockChart, 'textOnly', chart.colors);
     });
 
     it('calls setNoDataOption with custom noDataStyle', () => {
-      makeChart({ items: [], noDataStyle: 'grayBackground' });
-      expect(setNoDataOption).toHaveBeenCalledWith(mockChart, 'grayBackground');
+      const chart = makeChart({ items: [], noDataStyle: 'grayBackground' });
+      expect(setNoDataOption).toHaveBeenCalledWith(mockChart, 'grayBackground', chart.colors);
     });
 
     it('does not call chart.setOption', () => {

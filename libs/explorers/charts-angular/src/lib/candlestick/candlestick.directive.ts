@@ -14,6 +14,8 @@ import {
   CandlestickProps,
   whenChartFontReady,
 } from '@sagebionetworks/explorers/charts';
+import { LOGGER } from '@sagebionetworks/web-shared/angular/logger';
+import { UNRESOLVED_CHART_COLORS_MESSAGE } from '../chart-colors';
 
 @Directive({
   selector: '[sageCandlestick]',
@@ -21,6 +23,7 @@ import {
 })
 export class CandlestickDirective implements OnDestroy {
   private readonly el = inject(ElementRef);
+  private readonly logger = inject(LOGGER).forSource('CandlestickDirective');
 
   items = input.required<CandlestickItem[]>();
   title = input<string>();
@@ -64,17 +67,24 @@ export class CandlestickDirective implements OnDestroy {
       whenChartFontReady(() => {
         if (this.destroyed) return;
         this.candlestick = new CandlestickChart(this.el.nativeElement, this.props());
+        this.reportUnresolvedColors();
       }),
     );
 
     effect(() => {
       const currentProps = this.props();
       this.candlestick?.setOptions(currentProps);
+      this.reportUnresolvedColors();
     });
   }
 
   ngOnDestroy() {
     this.destroyed = true;
     this.candlestick?.destroy();
+  }
+
+  private reportUnresolvedColors() {
+    const properties = this.candlestick?.colors.takeUnresolvedProperties() ?? [];
+    if (properties.length) this.logger.warn(UNRESOLVED_CHART_COLORS_MESSAGE, { properties });
   }
 }

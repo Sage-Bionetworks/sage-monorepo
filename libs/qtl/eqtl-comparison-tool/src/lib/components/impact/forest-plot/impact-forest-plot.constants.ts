@@ -31,14 +31,13 @@ export const IMPACT_FOREST_PLOT_TARGET_TICK_INTERVALS = 4;
 
 export const IMPACT_FOREST_PLOT_TOOLTIP_VALUE_DECIMALS = 2;
 
-// The chart draws on a canvas, which can't resolve CSS custom properties, so these are hex values.
 export const IMPACT_FOREST_PLOT_COLORS = {
-  categoryLabel: '#353A3F',
-  tickLabel: '#4A5056',
-  axisLine: '#22252A',
-  xAxisGridLine: '#D0D4D9',
-  yAxisGridLine: '#F1F2F4',
-  tooltipBackground: '#22252A',
+  categoryLabel: 'var(--color-text)',
+  tickLabel: 'var(--color-text-secondary)',
+  axisLine: 'var(--color-gray-1000)',
+  xAxisGridLine: 'var(--color-gray-500)',
+  yAxisGridLine: 'var(--color-gray-200)',
+  tooltipBackground: 'var(--color-gray-1000)',
 } as const;
 
 export const IMPACT_FOREST_PLOT_TOOLTIP_STYLE: TooltipStyle = {

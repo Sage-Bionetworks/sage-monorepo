@@ -13,6 +13,7 @@ import {
   CAPPED_POINT_SYMBOL,
   CAPPED_POINT_SYMBOL_SIZE,
   CAPPED_POINT_SERIES_NAME_SUFFIX,
+  DARK_TOOLTIP,
   DEFAULT_COLOR,
 } from '../constants';
 import { BoxplotProps, CategoryPoint } from '../models';
@@ -31,6 +32,7 @@ import {
   initChart,
   setNoDataOption,
 } from '../utils';
+import { ChartColorResolver } from '../utils/chart-color';
 import { getBoxplotXAxisLabelStyle } from './boxplot-x-axis-label';
 
 const valueXAxisId = 'value-x-axis';
@@ -52,6 +54,7 @@ const cappedPointZ = pointZ + 1;
 
 export class BoxplotChart {
   chart: ECharts | undefined;
+  readonly colors = new ChartColorResolver();
   private resizeObserver: ResizeObserver | undefined;
 
   constructor(chartDom: HTMLDivElement | HTMLCanvasElement, boxplotProps: BoxplotProps) {
@@ -160,7 +163,7 @@ export class BoxplotChart {
             formatter: (params: CallbackDataParams) => {
               return xAxisLabelTooltipFormatter(params);
             },
-            backgroundColor: tooltipStyle?.backgroundColor ?? '#63676c',
+            backgroundColor: tooltipStyle?.backgroundColor ?? DARK_TOOLTIP.backgroundColor,
             // borderWidth: 0 preserves the historical "no border" look when borderColor is unset
             borderWidth: tooltipStyle?.borderColor ? 1 : 0,
             borderColor: tooltipStyle?.borderColor ?? 'transparent',
@@ -275,6 +278,7 @@ export class BoxplotChart {
 
   setOptions(boxplotProps: BoxplotProps) {
     if (!this.chart) return;
+    boxplotProps = this.colors.resolveAll(boxplotProps);
 
     const {
       points,
@@ -309,7 +313,7 @@ export class BoxplotChart {
     const noSummaries = summaries == null || summaries.length === 0;
 
     if (noPoints && noSummaries) {
-      setNoDataOption(this.chart, noDataStyle);
+      setNoDataOption(this.chart, noDataStyle, this.colors);
       return;
     }
 
@@ -571,6 +575,6 @@ export class BoxplotChart {
     };
 
     // notMerge must be set to true to override any existing options set on the chart
-    this.chart.setOption(option, true);
+    this.chart.setOption(this.colors.resolveAll(option), true);
   }
 }

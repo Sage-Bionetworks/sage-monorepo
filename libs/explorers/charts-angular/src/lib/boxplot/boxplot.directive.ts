@@ -12,7 +12,9 @@ import {
   TooltipStyle,
   whenChartFontReady,
 } from '@sagebionetworks/explorers/charts';
+import { LOGGER } from '@sagebionetworks/web-shared/angular/logger';
 import { CallbackDataParams } from 'echarts/types/dist/shared';
+import { UNRESOLVED_CHART_COLORS_MESSAGE } from '../chart-colors';
 
 @Directive({
   selector: '[sageBoxplot]',
@@ -20,6 +22,7 @@ import { CallbackDataParams } from 'echarts/types/dist/shared';
 })
 export class BoxplotDirective implements OnChanges, OnInit, OnDestroy {
   private readonly el = inject(ElementRef);
+  private readonly logger = inject(LOGGER).forSource('BoxplotDirective');
 
   boxplot: BoxplotChart | undefined;
   private destroyed = false;
@@ -56,16 +59,23 @@ export class BoxplotDirective implements OnChanges, OnInit, OnDestroy {
     whenChartFontReady(() => {
       if (this.destroyed) return;
       this.boxplot = new BoxplotChart(this.el.nativeElement, this.getBoxplotProps());
+      this.reportUnresolvedColors();
     });
   }
 
   ngOnChanges(): void {
     this.boxplot?.setOptions(this.getBoxplotProps());
+    this.reportUnresolvedColors();
   }
 
   ngOnDestroy() {
     this.destroyed = true;
     this.boxplot?.destroy();
+  }
+
+  private reportUnresolvedColors() {
+    const properties = this.boxplot?.colors.takeUnresolvedProperties() ?? [];
+    if (properties.length) this.logger.warn(UNRESOLVED_CHART_COLORS_MESSAGE, { properties });
   }
 
   private getBoxplotProps(): BoxplotProps {

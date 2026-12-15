@@ -4,10 +4,12 @@ import { ForestPlotProps } from '../models';
 import { GridLineStyle } from '../models/axis';
 import { CI_LINE_WIDTH } from '../point-plot-defaults';
 import { GridCoordSys } from '../types';
+import { ChartColorResolver } from '../utils/chart-color';
 import { getChartFontFamily } from '../utils/chart-font';
 
 const CI_LABEL_GAP = 4;
-const CI_LABEL_STYLE = { fill: '#4a5056', fontSize: 14, textVerticalAlign: 'middle' };
+const CI_LABEL_COLOR = 'var(--color-text-secondary)';
+const CI_LABEL_STYLE = { fontSize: 14, textVerticalAlign: 'middle' };
 
 const ZERO_LINE_STYLE = { stroke: '#BCC0CA', lineWidth: 2, fill: 'none' };
 
@@ -21,12 +23,19 @@ export function resolveItemColor(
   return itemColor || propDefault || DEFAULT_COLOR;
 }
 
-export function ciLineSeries(props: ForestPlotProps): CustomSeriesOption {
+export function ciLineSeries(
+  props: ForestPlotProps,
+  colors: ChartColorResolver,
+): CustomSeriesOption {
   const formatCILabel = props.ciLabelFormatter ?? ((value: number) => value.toPrecision(2));
   const ciLineWidth = props.ciLineWidth ?? CI_LINE_WIDTH;
   // A thin line is hard to hover, so a transparent line as tall as the point catches the pointer.
   const hoverAreaHeight = props.pointSize ?? DEFAULT_POINT_SIZE;
-  const ciLabelStyle = { ...CI_LABEL_STYLE, fontFamily: getChartFontFamily() };
+  const ciLabelStyle = {
+    ...CI_LABEL_STYLE,
+    fill: colors.resolve(CI_LABEL_COLOR),
+    fontFamily: getChartFontFamily(),
+  };
 
   return {
     id: CI_LINE_SERIES_ID,
@@ -237,6 +246,7 @@ export function buildSeries(
   xMin: number,
   xMax: number,
   xTickPositions: number[],
+  colors: ChartColorResolver,
 ): SeriesOption[] {
   return [
     ...(props.xAxisGridLineStyle || props.yAxisGridLineStyle
@@ -252,7 +262,7 @@ export function buildSeries(
         ]
       : []),
     ...((props.showZeroLine ?? true) ? [zeroLineSeries(yAxisCategories)] : []),
-    ciLineSeries(props),
+    ciLineSeries(props, colors),
     dotSeries(props),
   ];
 }

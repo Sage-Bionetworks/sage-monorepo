@@ -5,6 +5,7 @@ import {
   CAPPED_POINT_SYMBOL,
   CAPPED_POINT_SYMBOL_SIZE,
   CAPPED_POINT_SERIES_NAME_SUFFIX,
+  GRAY_BACKGROUND_OPACITY,
 } from '../constants';
 import { staticBoxplotPoints, staticBoxplotSummaries } from '../mocks';
 import { minimalBoxplotChartTheme } from '../chart-theme/boxplot-chart-theme';
@@ -89,8 +90,8 @@ describe('BoxplotChart', () => {
 
   describe('setOptions -- no data', () => {
     it('calls setNoDataOption when there are neither points nor summaries', () => {
-      makeChart({ points: [] });
-      expect(setNoDataOption).toHaveBeenCalledWith(mockChart, 'textOnly');
+      const chart = makeChart({ points: [] });
+      expect(setNoDataOption).toHaveBeenCalledWith(mockChart, 'textOnly', chart.colors);
       expect(mockSetOption).not.toHaveBeenCalled();
     });
   });
@@ -129,6 +130,28 @@ describe('BoxplotChart', () => {
       expect(valueXAxis.type).toBe('value');
       expect(valueXAxis.axisLine.show).toBe(false);
       expect(categoryXAxis.axisLine.lineStyle).toEqual(axisLineStyle);
+    });
+  });
+
+  describe('color tokens', () => {
+    const grayProperty = '--color-gray-600';
+    const grayColor = '#aeb5bc';
+
+    beforeEach(() => document.documentElement.style.setProperty(grayProperty, grayColor));
+    afterEach(() => document.documentElement.style.removeProperty(grayProperty));
+
+    it('shades gray grid lanes in the gray color at the gray background opacity', () => {
+      makeChart({ chartStyle: 'grayGrid' });
+      const series = getOption().series as {
+        type: string;
+        markArea?: { itemStyle?: { color?: string; opacity?: number } };
+      }[];
+      const boxplot = series.find((s) => s.type === 'boxplot');
+
+      expect(boxplot?.markArea?.itemStyle).toEqual({
+        color: grayColor,
+        opacity: GRAY_BACKGROUND_OPACITY,
+      });
     });
   });
 

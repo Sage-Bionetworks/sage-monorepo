@@ -3,6 +3,7 @@ import { DARK_TOOLTIP } from '../constants';
 import { ForestPlotProps } from '../models';
 import { AXIS_STYLE, GRID_TOP, TEXT_STYLE } from '../point-plot-defaults';
 import { buildTooltip, disposeChart, initChart, setNoDataOption } from '../utils';
+import { ChartColorResolver } from '../utils/chart-color';
 import {
   buildBoldYAxisLabelFormatter,
   buildXAxis,
@@ -28,6 +29,7 @@ export function computeInitialHeight(rowCount: number): string {
 
 export class ForestPlotChart {
   chart: ECharts | undefined;
+  readonly colors = new ChartColorResolver();
   private resizeObserver: ResizeObserver | undefined;
   private rowHoverController: RowHoverController | null = null;
   private ciLineHoverController: CILineHoverController | null = null;
@@ -53,9 +55,10 @@ export class ForestPlotChart {
 
   setOptions(props: ForestPlotProps) {
     if (!this.chart) return;
+    props = this.colors.resolveAll(props);
 
     if (!props.items.length) {
-      setNoDataOption(this.chart, props.noDataStyle ?? 'textOnly');
+      setNoDataOption(this.chart, props.noDataStyle ?? 'textOnly', this.colors);
       return;
     }
 
@@ -84,7 +87,7 @@ export class ForestPlotChart {
     this.rowHoverController?.detach();
     this.ciLineHoverController?.detach();
     this.ciLineHoverController = null;
-    const series = buildSeries(props, yAxisCategories, xMin, xMax, xTickPositions);
+    const series = buildSeries(props, yAxisCategories, xMin, xMax, xTickPositions, this.colors);
     this.rowHoverController = props.rowHoverHighlightStyle
       ? new RowHoverController(this.chart, yAxisCategories, props.selectedYAxisCategory)
       : null;
@@ -119,7 +122,7 @@ export class ForestPlotChart {
     };
 
     // notMerge must be set to true to override any existing options set on the chart
-    this.chart.setOption(option, true);
+    this.chart.setOption(this.colors.resolveAll(option), true);
 
     this.rowHoverController?.attach();
     if (props.showCILineTooltip) {

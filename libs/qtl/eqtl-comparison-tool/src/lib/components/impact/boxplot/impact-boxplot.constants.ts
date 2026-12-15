@@ -12,11 +12,10 @@ export const IMPACT_BOXPLOT_PLOT_AREA_MARGINS: PlotAreaMargins = {
   left: 44,
 };
 
-// The chart draws on a canvas, which can't resolve CSS custom properties, so these are hex values.
 export const IMPACT_BOXPLOT_COLORS = {
-  laneBackgrounds: ['#F9F9FA', '#FFFFFF'],
-  boxBorder: '#22252A',
-  axisLine: '#22252A',
-  axisTickLabel: '#4A5056',
-  tooltipBackground: '#22252A',
+  laneBackgrounds: ['#F9F9FA', 'var(--color-white)'],
+  boxBorder: 'var(--color-gray-1000)',
+  axisLine: 'var(--color-gray-1000)',
+  axisTickLabel: 'var(--color-text-secondary)',
+  tooltipBackground: 'var(--color-gray-1000)',
 } as const;

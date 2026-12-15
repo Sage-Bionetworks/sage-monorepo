@@ -1,6 +1,8 @@
 import {
+  MOCK_CHART_COLOR_TOKENS,
   MOCK_CLIENT_HEIGHT_PX,
   MOCK_CLIENT_WIDTH_PX,
+  mockChartColorTokens,
   mockDocumentFonts,
   mockElementClientSize,
   mockResizeObserver,
@@ -10,6 +12,18 @@ import {
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
 describe('jsdom mocks', () => {
+  describe('with mockChartColorTokens', () => {
+    mockChartColorTokens();
+
+    it('should give each chart color token its value on the page', () => {
+      const rootStyle = getComputedStyle(document.documentElement);
+
+      Object.entries(MOCK_CHART_COLOR_TOKENS).forEach(([property, value]) =>
+        expect(rootStyle.getPropertyValue(property)).toBe(value),
+      );
+    });
+  });
+
   describe('with mockElementClientSize', () => {
     mockElementClientSize();
 

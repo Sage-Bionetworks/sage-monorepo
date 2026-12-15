@@ -48,8 +48,7 @@ export const CELL_CLASSES = {
 
 export type CellClassId = keyof typeof CELL_CLASSES;
 
-// --color-gray-700 as a hex value, since canvas charts can't resolve CSS custom properties.
-export const UNKNOWN_CELL_TYPE_COLOR = '#878E95';
+export const UNKNOWN_CELL_TYPE_COLOR = 'var(--color-gray-700)';
 
 export interface CellSubclass {
   name: string;

@@ -1,5 +1,7 @@
 import { ECharts } from 'echarts';
-import { disposeChart, initChart } from './chart-utils';
+import { GRAY_BACKGROUND_OPACITY } from '../constants';
+import { ChartColorResolver } from './chart-color';
+import { disposeChart, initChart, setNoDataOption } from './chart-utils';
 
 describe('initChart', () => {
   it('observes the chart element so the chart follows its size', () => {
@@ -30,5 +32,24 @@ describe('disposeChart', () => {
 
   it('does nothing when the chart was never initialized', () => {
     expect(() => disposeChart(undefined, undefined)).not.toThrow();
+  });
+});
+
+describe('setNoDataOption', () => {
+  const grayProperty = '--color-gray-600';
+  const grayRgb = '174,181,188';
+
+  beforeEach(() => document.documentElement.style.setProperty(grayProperty, '#aeb5bc'));
+  afterEach(() => document.documentElement.style.removeProperty(grayProperty));
+
+  it('fills a gray background with the gray color at the gray background opacity', () => {
+    const chart = { setOption: jest.fn() } as unknown as ECharts;
+
+    setNoDataOption(chart, 'grayBackground', new ChartColorResolver());
+
+    const [option] = jest.mocked(chart.setOption).mock.calls[0];
+    expect(option).toMatchObject({
+      backgroundColor: `rgba(${grayRgb},${GRAY_BACKGROUND_OPACITY})`,
+    });
   });
 });
