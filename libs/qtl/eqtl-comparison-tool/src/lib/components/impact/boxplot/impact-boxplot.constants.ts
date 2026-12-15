@@ -13,7 +13,7 @@ export const IMPACT_BOXPLOT_PLOT_AREA_MARGINS: PlotAreaMargins = {
 };
 
 export const IMPACT_BOXPLOT_COLORS = {
-  laneBackgrounds: ['#F9F9FA', 'var(--color-white)'],
+  laneBackgrounds: ['var(--color-gray-100)', 'var(--color-white)'],
   boxBorder: 'var(--color-gray-1000)',
   axisLine: 'var(--color-gray-1000)',
   axisTickLabel: 'var(--color-text-secondary)',

@@ -469,20 +469,60 @@ describe('ForestPlotChart', () => {
     const tooltipColor = '#63676c';
     const gridLineProperty = '--color-gray-200';
     const gridLineColor = '#f1f3f5';
+    const zeroLineProperty = '--color-gray-600';
+    const zeroLineColor = '#aeb5bc';
+    const rowBandProperty = '--color-gray-700';
+    const rowBandColor = '#878e95';
+    const tokenColors: Record<string, string> = {
+      [tooltipProperty]: tooltipColor,
+      [gridLineProperty]: gridLineColor,
+      [zeroLineProperty]: zeroLineColor,
+      [rowBandProperty]: rowBandColor,
+    };
+    const plotArea = { coordSys: { x: 0, y: 0, width: 100, height: 100 } };
+    const coordApi = { coord: () => [0, 50] };
 
     type GridLineRenderItem = (
       params: unknown,
       api: unknown,
     ) => { children: { style: { stroke: string } }[] };
+    type ZeroLineRenderItem = (params: unknown, api: unknown) => { style: { stroke: string } };
 
     beforeEach(() => {
-      document.documentElement.style.setProperty(tooltipProperty, tooltipColor);
-      document.documentElement.style.setProperty(gridLineProperty, gridLineColor);
+      Object.entries(tokenColors).forEach(([property, color]) =>
+        document.documentElement.style.setProperty(property, color),
+      );
     });
 
     afterEach(() => {
-      document.documentElement.style.removeProperty(tooltipProperty);
-      document.documentElement.style.removeProperty(gridLineProperty);
+      Object.keys(tokenColors).forEach((property) =>
+        document.documentElement.style.removeProperty(property),
+      );
+    });
+
+    it('draws the zero line in its token color', () => {
+      makeChart();
+      const [zeroLine] = getOption().series as { renderItem: unknown }[];
+      const rendered = (zeroLine.renderItem as ZeroLineRenderItem)(plotArea, coordApi);
+      expect(rendered.style.stroke).toBe(zeroLineColor);
+    });
+
+    it('draws a see-through row hover band from a token color and an opacity', () => {
+      const backgroundOpacity = 0.15;
+      makeChart({
+        rowHoverHighlightStyle: {
+          backgroundColor: `var(${rowBandProperty})`,
+          backgroundOpacity,
+          thickness: 13,
+        },
+      });
+      const yAxis = getOption().yAxis as {
+        axisPointer: { lineStyle: { color: string; opacity: number } };
+      };
+      expect(yAxis.axisPointer.lineStyle).toMatchObject({
+        color: rowBandColor,
+        opacity: backgroundOpacity,
+      });
     });
 
     it('draws the tooltip in the tooltip color', () => {
@@ -497,10 +537,7 @@ describe('ForestPlotChart', () => {
         yAxisGridLineStyle: { width: 1, color: `var(${gridLineProperty})`, type: 'solid' },
       });
       const [gridLineSeries] = getOption().series as { renderItem: unknown }[];
-      const rendered = (gridLineSeries.renderItem as GridLineRenderItem)(
-        { coordSys: { x: 0, y: 0, width: 100, height: 100 } },
-        { coord: () => [0, 50] },
-      );
+      const rendered = (gridLineSeries.renderItem as GridLineRenderItem)(plotArea, coordApi);
 
       expect(rendered.children.length).toBeGreaterThan(0);
       rendered.children.forEach((line) => expect(line.style.stroke).toBe(gridLineColor));

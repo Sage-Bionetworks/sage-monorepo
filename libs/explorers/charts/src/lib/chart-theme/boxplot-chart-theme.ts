@@ -13,7 +13,7 @@ import { grayGridBaseChartTheme, minimalBaseChartTheme } from './base-theme';
 export const minimalBoxplotChartTheme: BoxplotChartTheme = {
   ...minimalBaseChartTheme,
   boxplotItemStyle: {
-    borderColor: '#bcc0ca',
+    borderColor: 'var(--color-gray-600)',
     borderWidth: 2,
     color: 'transparent',
   },

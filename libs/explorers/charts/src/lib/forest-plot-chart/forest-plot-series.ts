@@ -11,7 +11,8 @@ const CI_LABEL_GAP = 4;
 const CI_LABEL_COLOR = 'var(--color-text-secondary)';
 const CI_LABEL_STYLE = { fontSize: 14, textVerticalAlign: 'middle' };
 
-const ZERO_LINE_STYLE = { stroke: '#BCC0CA', lineWidth: 2, fill: 'none' };
+const ZERO_LINE_COLOR = 'var(--color-gray-600)';
+const ZERO_LINE_STYLE = { lineWidth: 2, fill: 'none' };
 
 export const CI_LINE_SERIES_ID = 'forest-plot-ci-lines';
 export const DOT_SERIES_ID = 'forest-plot-dots';
@@ -109,8 +110,12 @@ export function ciLineSeries(
 // ECharts custom series requires at least one data point to trigger renderItem. We pass
 // [0, referenceCategory] so api.coord([0, referenceCategory]) gives the pixel x-position
 // for x=0. Any valid y-axis category works -- only the x=0 position matters.
-export function zeroLineSeries(yAxisCategories: string[]): CustomSeriesOption {
+export function zeroLineSeries(
+  yAxisCategories: string[],
+  colors: ChartColorResolver,
+): CustomSeriesOption {
   const referenceCategory = yAxisCategories[0];
+  const zeroLineStyle = { ...ZERO_LINE_STYLE, stroke: colors.resolve(ZERO_LINE_COLOR) };
   return {
     type: 'custom',
     clip: false,
@@ -121,7 +126,7 @@ export function zeroLineSeries(yAxisCategories: string[]): CustomSeriesOption {
       return {
         type: 'line',
         shape: { x1: zeroX, y1: gridBounds.y, x2: zeroX, y2: gridBounds.y + gridBounds.height },
-        style: ZERO_LINE_STYLE,
+        style: zeroLineStyle,
       };
     },
     data: [{ value: [0, referenceCategory] }],
@@ -261,7 +266,7 @@ export function buildSeries(
           ),
         ]
       : []),
-    ...((props.showZeroLine ?? true) ? [zeroLineSeries(yAxisCategories)] : []),
+    ...((props.showZeroLine ?? true) ? [zeroLineSeries(yAxisCategories, colors)] : []),
     ciLineSeries(props, colors),
     dotSeries(props),
   ];

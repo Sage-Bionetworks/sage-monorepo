@@ -50,6 +50,7 @@ export const IMPACT_FOREST_PLOT_TOOLTIP_STYLE: TooltipStyle = {
 };
 
 export const IMPACT_FOREST_PLOT_ROW_HOVER_HIGHLIGHT_STYLE: RowHoverHighlightStyle = {
-  backgroundColor: 'rgba(158, 158, 158, 0.15)',
+  backgroundColor: 'var(--color-gray-700)',
+  backgroundOpacity: 0.15,
   thickness: 13,
 };

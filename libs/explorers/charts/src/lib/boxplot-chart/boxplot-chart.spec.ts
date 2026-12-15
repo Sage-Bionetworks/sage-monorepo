@@ -153,6 +153,14 @@ describe('BoxplotChart', () => {
         opacity: GRAY_BACKGROUND_OPACITY,
       });
     });
+
+    it('draws box borders in the gray color by default', () => {
+      makeChart();
+      const series = getOption().series as { type: string; itemStyle?: { borderColor?: string } }[];
+      const boxplot = series.find((s) => s.type === 'boxplot');
+
+      expect(boxplot?.itemStyle?.borderColor).toBe(grayColor);
+    });
   });
 
   describe('drawing order', () => {

@@ -68,6 +68,7 @@ export const MOCK_CHART_COLOR_TOKENS: Readonly<Record<string, string>> = {
   '--color-gray-600': '#aeb5bc',
   '--color-gray-500': '#d0d4d9',
   '--color-gray-200': '#f1f3f5',
+  '--color-gray-100': '#fbfbfc',
   '--color-text': '#353a3f',
   '--color-text-secondary': '#4a5056',
   '--color-tooltip': '#63676c',
