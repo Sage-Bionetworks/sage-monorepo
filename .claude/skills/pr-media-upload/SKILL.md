@@ -1,0 +1,170 @@
+---
+name: pr-media-upload
+description: >
+  Capture screenshots and videos of a change and upload them into a GitHub pull request (PR)
+  description with `gh --attach`, so images show inline and videos play on the PR page. Use only
+  when the user asks to capture, attach, add, embed or upload screenshots, images, recordings or
+  videos to a PR. Don't use it just because a PR changes UI, or for media that goes somewhere other
+  than a PR, such as a Jira ticket or the docs site.
+---
+
+# PR media upload
+
+`gh` uploads PR media itself with `--attach`, using the developer's existing `gh` login. It replaces each local file reference in the body with the uploaded link. Never ask for, store or reuse any other credential, such as a browser cookie or a token.
+
+The `gh` skill's "Attaching images and videos" section documents the flag itself: supported file types, the 50-file limit, `#alt` text, path resolution, when `gh` rewrites a reference or appends the file instead, how videos are written, access rules and partial failures. This skill covers the workflow around it, and the behavior found by testing on `gh` 2.103.2.
+
+## Requirements
+
+- `gh` 2.103.2 or later (`gh --version`), the version in the devcontainer and the one this flow was tested on. If it's older, stop and ask the user to upgrade.
+- Write access to the repository the PR is opened against. For a PR from a fork, that is the upstream repository.
+- Run every `gh` command from the repository root.
+- For videos with a visible cursor, Playwright 1.64 or later (`@playwright/test` in `package.json`).
+
+## Before you capture
+
+Anyone with the link can open media uploaded to a public repository, and removing the link from the PR doesn't delete the file. Capture only what is safe to publish: no secrets, tokens, personal data or real participant data, and no signed-in pages of other tools. Use local or test data.
+
+## 1. Capture
+
+- Use screenshots (`.png`) for static UI and videos (`.webm`) for interactions and animations. Don't use GIFs.
+- Save the files you will attach in `tmp/pr-description/<TICKET>-media/` (`tmp/` is gitignored), numbered in the order they appear in the body: `1-selected-row.png`, `2-row-switch.webm`. Keep capture scripts and raw recordings in a separate folder, such as `tmp/pr-description/<TICKET>-capture/`.
+- Name files with letters, numbers, `.`, `-` and `_` only. A space breaks the reference, and a colon (as in a timestamp) can be read as a URL scheme.
+- File names are public. GitHub shows a video's file name in its player, so keep names descriptive, with nothing private in them.
+- Keep images under 10 MiB and videos under 100 MiB.
+- Attach only files you captured for this PR. `gh` checks the type by file extension alone, and it follows symlinks.
+- If the app reports errors to a tracker such as Sentry, block the tracker's ingest host before the first navigation. Otherwise a capture against a local stack can create real issues.
+
+Run a capture script from the repository root with `node`, so `@playwright/test` resolves from the root `node_modules`. If the browser is missing, run `npx playwright install chromium`.
+
+```js
+import { chromium } from '@playwright/test';
+
+const mediaDir = 'tmp/pr-description/EX-123-media';
+const viewport = { width: 1600, height: 1200 };
+
+const browser = await chromium.launch();
+const context = await browser.newContext({
+  viewport,
+  recordVideo: {
+    dir: 'tmp/pr-description/EX-123-capture',
+    size: viewport,
+    showActions: { cursor: 'pointer', style: { title: 'display: none' } },
+  },
+});
+await context.route(
+  (url) => url.hostname.includes('sentry'),
+  (route) => route.fulfill({ status: 200, body: '{}' }),
+);
+
+const page = await context.newPage();
+await page.goto('http://localhost:8000/comparison/eqtl');
+await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+await page.getByRole('button', { name: 'Filter Results' }).click();
+await page.getByRole('button', { name: 'open Cell Class filter options' }).click();
+await page.getByRole('checkbox', { name: 'Astrocyte', exact: true }).click();
+await page.screenshot({ path: `${mediaDir}/2-astrocyte-filter.png` });
+
+const video = page.video();
+await context.close();
+await video.saveAs('tmp/pr-description/EX-123-capture/raw-cell-class-filter.webm');
+await browser.close();
+```
+
+- `showActions` draws a cursor that moves to each element before `click()` or `hover()` acts on it, so ordinary locator calls show the cursor. Headless browsers draw no pointer without it.
+- `style: { title: 'display: none' }` hides the caption Playwright otherwise draws with each action's locator code.
+- Pick a viewport big enough for everything the video shows: wide enough that the header doesn't collapse into a menu button, and tall enough that the page doesn't scroll. A `locator.screenshot()` taken during a recording scrolls the page.
+- After you close a dialog or tutorial, move the mouse off hover-sensitive elements, so nothing in the video keeps a stray hover highlight.
+- The video is written when the context closes. After the last action, wait for its result with a web-first assertion, then hold the frame for a second, so viewers see the outcome.
+- The recording starts when the page opens, so it begins with the page loading. To trim that, use the ffmpeg build Playwright downloads (there is no system ffmpeg). Playwright 1.64 and later records VP9, and its ffmpeg encodes only VP9: `~/.cache/ms-playwright/ffmpeg-<revision>/ffmpeg-linux -v error -ss <seconds> -i raw.webm -an -c:v libvpx-vp9 -crf 30 -b:v 0 -row-mt 1 <media folder>/<n>-<name>.webm`.
+
+## 2. Reference each file in the body
+
+Write the body to a file. The pr-description skill writes it to `tmp/pr-description/<TICKET>.md`. Reference each media file with an inline Markdown image whose path is exactly the path you will pass to `--attach`, relative to the repository root:
+
+```markdown
+**Selected row in the sidebar**
+
+![Sidebar with the APOE row selected](tmp/pr-description/EX-123-media/1-selected-row.png)
+
+**Switching rows**
+
+![Switching rows](tmp/pr-description/EX-123-media/2-row-switch.webm)
+```
+
+- Put a bold caption above each file. A video keeps no alt text, so its caption is its only description.
+- Leave a blank line above and below every media line. A video becomes a player only when it is a paragraph on its own. A media line directly above a `---` line turns into a heading.
+- Images work in table cells, such as the before and after table in a PR template. A video in a table cell becomes a link, which GitHub still shows as a player when the cell holds only that video.
+- `gh` rewrites only Markdown references. Three kinds of references stay as local paths and show up broken: `<img src="…">` tags, references inside code, and Markdown on the lines right after an HTML tag such as `<details>`, `<summary>` or `<p align="center">`. Leave a blank line between an HTML tag and a media line.
+- Reference every file you attach, so each one lands where you put it.
+
+## 3. Check before uploading
+
+`--attach` has no dry run, and an uploaded file can't be deleted. List the media paths the body references:
+
+```bash
+grep -o 'tmp/pr-description/<TICKET>-media/[A-Za-z0-9._-]*' tmp/pr-description/<TICKET>.md | sort
+```
+
+The list must match your `--attach` paths exactly, one to one.
+
+## 4. Upload
+
+For a new PR, add your usual flags (such as `--draft`):
+
+```bash
+gh pr create --title "<title>" --body-file tmp/pr-description/<TICKET>.md \
+  --attach tmp/pr-description/<TICKET>-media/1-selected-row.png \
+  --attach tmp/pr-description/<TICKET>-media/2-row-switch.webm
+```
+
+`gh` opens the PR against the default repository and uploads the files there. That is the one set with `gh repo set-default` (check with `gh repo set-default --view`). Without it, `gh` prefers a remote named `upstream`. Pass `--repo <owner>/<repo>` when that isn't the repository you want.
+
+For an existing PR, use its URL so `gh` can't pick the wrong repository. Start from the live body, so other people's edits and earlier uploads survive:
+
+```bash
+printf '%s' "$(gh pr view <pr-url> --json body --jq .body)" > tmp/pr-description/<TICKET>.md
+# Edit the file: add references, or point one upload back at the new local file.
+gh pr edit <pr-url> --body-file tmp/pr-description/<TICKET>.md \
+  --attach tmp/pr-description/<TICKET>-media/1-selected-row.png
+```
+
+- `printf '%s' "$(…)"` drops the newline `--jq` adds, so repeated edits don't pile up blank lines.
+- To replace an image, change its `https://github.com/user-attachments/assets/…` link back to the new file's local path, and attach only that file. The other uploaded links stay as they are.
+- To replace a video, replace its whole link line with `![caption](<new video path>)`, in a paragraph of its own. An uploaded video is a bare link on its own line, not an image reference.
+- `gh pr edit --body-file` replaces the whole description, so an edit someone makes between your `view` and your `edit` is lost. Run the two back to back.
+- `gh` prints nothing while it uploads. Videos can take a while, so don't treat the pause as a hang.
+
+## 5. Verify
+
+Read the body back with `gh pr view <pr-url> --json body --jq .body` and check that:
+
+- the media folder name (such as `<TICKET>-media/`) no longer appears;
+- no `vscode-remote://` link is left (dragging files in from VS Code leaves one, so remove any you find);
+- each attached file has one `https://github.com/user-attachments/assets/…` link, where you referenced it.
+
+Report each file with its link.
+
+## When it fails
+
+`gh` checks every file (path, type, size, count, duplicates) before it pushes, uploads or changes anything. If it reports a file problem, fix it and rerun.
+
+Otherwise, judge the result by the exit code and the PR body, not by stderr. Newer `gh` versions print hints and warnings to stderr even when everything worked.
+
+1. Find out whether the PR exists. After `gh pr create`, a URL on stdout means it does. With no URL, check `gh pr list --head <branch>`.
+2. If it exists, read its live body. Every reference that still shows a local path is a file to attach again with `gh pr edit`. Don't rerun `gh pr create`: it fails because the PR already exists.
+3. If it doesn't exist, fix the cause and rerun `gh pr create`.
+
+What the errors mean:
+
+- `attaching files requires write access to the repository`: tell the user. Don't work around it.
+- `could not determine which repository to attach files to`: `gh` resolved the wrong repository. Check `--repo` and `GH_REPO`.
+- `error connecting to uploads.github.com`: the network blocks GitHub's upload host, so assume nothing uploaded. A sandbox has to allow `uploads.github.com` as well as `api.github.com`.
+
+Fallback: give the user the media folder path, and ask them to drag each file onto the PR page. In VS Code, they download the files from the Explorer first (right-click, then Download). Dragging straight from VS Code inserts a broken `vscode-remote://` link.
+
+## Privacy and telemetry
+
+- GitHub receives each file's bytes, name and type, and the repository ID. It doesn't receive the local folder path.
+- For an `--attach` run, `gh` telemetry sends counts and flag names, plus a device ID, the OS, the `gh` version and the detected coding agent. It sends no file names, paths or flag values. To opt out, set `GH_TELEMETRY=0` or `DO_NOT_TRACK=1`, or run `gh config set telemetry disabled` (without `-h`).
+- Opting out doesn't hide which coding agent ran `gh`. `gh` names it in the User-Agent of every API request, uploads included.
