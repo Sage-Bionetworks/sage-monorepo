@@ -16,7 +16,7 @@ import {
   SourceLogger,
 } from '@sagebionetworks/explorers/services';
 import { provideLoadingIconColors } from '@sagebionetworks/explorers/testing';
-import { LoadingIconComponent } from '@sagebionetworks/explorers/util';
+import { DEFAULT_LOADING_ICON_LABEL, LoadingIconComponent } from '@sagebionetworks/explorers/util';
 import { render, screen } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 import { Observable, of, throwError } from 'rxjs';
@@ -113,8 +113,8 @@ describe('DrugDetailsComponent', () => {
       isServer: true,
     };
 
-    const { component } = await setup(drugMock, 'summary', null, mockPlatformService);
-    expect(component.container.querySelector('.loading-icon')).toBeVisible();
+    await setup(drugMock, 'summary', null, mockPlatformService);
+    expect(screen.getByRole('status', { name: DEFAULT_LOADING_ICON_LABEL })).toBeVisible();
     expect(screen.queryByText(/This page isn't available/i)).not.toBeInTheDocument();
   });
 
@@ -134,7 +134,7 @@ describe('DrugDetailsComponent', () => {
   it('should show the error overlay and report, without redirecting, when the request fails otherwise', async () => {
     const error = drugRequestError(HttpStatusCode.ServiceUnavailable);
 
-    const { component, navigateByUrl, showError, loggerError } = await setupFailedRequest(error);
+    const { navigateByUrl, showError, loggerError } = await setupFailedRequest(error);
 
     expect(navigateByUrl).not.toHaveBeenCalled();
     expect(showError).toHaveBeenCalledWith(error.userMessage);
@@ -142,6 +142,8 @@ describe('DrugDetailsComponent', () => {
       formatHttpErrorReportMessage(DRUG_ERROR_MESSAGE, error),
       expect.objectContaining({ error }),
     );
-    expect(component.container.querySelector('.loading-icon')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('status', { name: DEFAULT_LOADING_ICON_LABEL }),
+    ).not.toBeInTheDocument();
   });
 });

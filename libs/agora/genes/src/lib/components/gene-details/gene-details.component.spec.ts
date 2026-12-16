@@ -16,6 +16,7 @@ import {
   SvgIconService,
 } from '@sagebionetworks/explorers/services';
 import { provideLoadingIconColors, SvgIconServiceStub } from '@sagebionetworks/explorers/testing';
+import { DEFAULT_LOADING_ICON_LABEL } from '@sagebionetworks/explorers/util';
 import { render, screen } from '@testing-library/angular';
 import { Observable, of, throwError } from 'rxjs';
 import { GENE_ERROR_MESSAGE, GeneDetailsComponent } from './gene-details.component';
@@ -100,8 +101,8 @@ describe('GeneDetailsComponent', () => {
   });
 
   it('should show the loading icon and not fetch the gene on the server', async () => {
-    const { component, mockGeneService } = await setup({ platformService: serverPlatform });
-    expect(component.container.querySelector('.loading-icon')).toBeVisible();
+    const { mockGeneService } = await setup({ platformService: serverPlatform });
+    expect(screen.getByRole('status', { name: DEFAULT_LOADING_ICON_LABEL })).toBeVisible();
     expect(mockGeneService.getGene).not.toHaveBeenCalled();
   });
 
@@ -123,12 +124,14 @@ describe('GeneDetailsComponent', () => {
     const loggerError = jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
     const showRequestError = jest.spyOn(ErrorOverlayService.prototype, 'showRequestError');
 
-    const { component, navigateByUrl } = await setup({ geneResponse: throwError(() => error) });
+    const { navigateByUrl } = await setup({ geneResponse: throwError(() => error) });
 
     expect(showRequestError).toHaveBeenCalledWith(error);
 
     expect(navigateByUrl).not.toHaveBeenCalled();
-    expect(component.container.querySelector('.loading-icon')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('status', { name: DEFAULT_LOADING_ICON_LABEL }),
+    ).not.toBeInTheDocument();
     expect(loggerError).toHaveBeenCalledWith(
       formatHttpErrorReportMessage(GENE_ERROR_MESSAGE, error),
       expect.objectContaining({ error }),
