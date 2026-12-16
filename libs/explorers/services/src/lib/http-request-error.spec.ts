@@ -6,6 +6,7 @@ import {
   HttpRequestError,
   getUserMessage,
   HttpSentryTagEnum,
+  isBadRequestError,
   isNotFoundError,
   NO_RESPONSE_STATUS,
   reportHttpError,
@@ -133,6 +134,20 @@ describe('isNotFoundError', () => {
 
   it('is false for anything other than a failed request', () => {
     expect(isNotFoundError(new Error('not found'))).toBe(false);
+  });
+});
+
+describe('isBadRequestError', () => {
+  it('is true for a failed request answered with a 400', () => {
+    expect(isBadRequestError(buildError(HttpStatusCode.BadRequest))).toBe(true);
+  });
+
+  it('is false for a failed request answered with another status', () => {
+    expect(isBadRequestError(buildError(HttpStatusCode.ServiceUnavailable))).toBe(false);
+  });
+
+  it('is false for anything other than a failed request', () => {
+    expect(isBadRequestError(new Error('bad request'))).toBe(false);
   });
 });
 

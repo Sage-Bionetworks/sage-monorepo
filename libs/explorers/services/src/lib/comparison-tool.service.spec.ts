@@ -37,6 +37,7 @@ import {
   RESERVED_FILTER_KEY_MESSAGE,
   SELECTED_ROW_FETCH_ERROR_MESSAGE,
   SELECTED_ROW_NOT_FOUND_MESSAGE,
+  UNMATCHED_URL_SELECTED_ROW_MESSAGE,
   SelectedRowFetch,
   SelectedRowLookup,
   UNMATCHED_KEEP_STATE_LINK_CATEGORIES_MESSAGE,
@@ -131,6 +132,14 @@ describe('ComparisonToolService', () => {
   );
 
   const failedRequest = () => throwError(() => requestError);
+
+  const badRequestError = new HttpRequestError(
+    new HttpErrorResponse({
+      status: HttpStatusCode.BadRequest,
+      url: 'https://qtlexplorer.org/api/v1/comparison-tools/eqtl',
+    }),
+    'GET',
+  );
 
   // A cold source like an HTTP request: the first subscription fails, and each later one (a retry)
   // gets `retried()`
@@ -2754,25 +2763,67 @@ describe('ComparisonToolService', () => {
             expect(selectedRowFetch).not.toHaveBeenCalled();
           }));
 
-          it('should select the first result when the fetch finds no row', fakeAsync(() => {
+          it('should warn and select the first result when the fetch finds no row', fakeAsync(() => {
+            const loggerWarnSpy = jest.spyOn(SourceLogger.prototype, 'warn').mockImplementation();
             connectWithFetch({ selectedRowId: 'row-30' }, () => of(undefined));
+
+            showResults(['row-1', 'row-2']);
+
+            expect(service.selectedRowId()).toBe('row-1');
+            expect(loggerWarnSpy).toHaveBeenCalledWith(UNMATCHED_URL_SELECTED_ROW_MESSAGE, {
+              selectedRowId: 'row-30',
+            });
+          }));
+
+          it('should select the first result when the fetch completes without a row', fakeAsync(() => {
+            jest.spyOn(SourceLogger.prototype, 'warn').mockImplementation();
+            connectWithFetch({ selectedRowId: 'row-30' }, () => EMPTY);
 
             showResults(['row-1', 'row-2']);
 
             expect(service.selectedRowId()).toBe('row-1');
           }));
 
-          it('should warn and select the first result when the fetch fails', fakeAsync(() => {
+          it('should keep the row selected and warn when the fetch fails', fakeAsync(() => {
             const loggerWarnSpy = jest.spyOn(SourceLogger.prototype, 'warn').mockImplementation();
-            connectWithFetch({ selectedRowId: 'not~a~row' }, failedRequest);
+            connectWithFetch({ selectedRowId: 'row-30' }, failedRequest);
+            flushInitialUrlSync();
 
             showResults(['row-1', 'row-2']);
 
-            expect(service.selectedRowId()).toBe('row-1');
+            expect(service.selectedRowId()).toBe('row-30');
+            expect(lastSelectedParam()).toBe('row-30');
             expect(loggerWarnSpy).toHaveBeenCalledWith(
               formatHttpErrorReportMessage(SELECTED_ROW_FETCH_ERROR_MESSAGE, requestError),
               expect.anything(),
               requestError,
+            );
+          }));
+
+          it('should look the row up again once the results say it is there after a failed fetch', fakeAsync(() => {
+            jest.spyOn(SourceLogger.prototype, 'warn').mockImplementation();
+            jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+            const { source$ } = failsOnce(() => of(row('row-30')));
+            connectWithFetch({ selectedRowId: 'row-30' }, () => source$);
+            showResults(['row-1', 'row-2']);
+
+            showResults(['row-1', 'row-2'], { rowId: 'row-30', inResults: true });
+
+            expect(service.selectedRow()).toEqual(row('row-30'));
+          }));
+
+          it('should select the first result when the fetch fails with a bad request', fakeAsync(() => {
+            const loggerWarnSpy = jest.spyOn(SourceLogger.prototype, 'warn').mockImplementation();
+            connectWithFetch({ selectedRowId: 'not~a~row' }, () =>
+              throwError(() => badRequestError),
+            );
+
+            showResults(['row-1', 'row-2']);
+
+            expect(service.selectedRowId()).toBe('row-1');
+            expect(loggerWarnSpy).not.toHaveBeenCalledWith(
+              UNMATCHED_URL_SELECTED_ROW_MESSAGE,
+              expect.anything(),
             );
           }));
 
