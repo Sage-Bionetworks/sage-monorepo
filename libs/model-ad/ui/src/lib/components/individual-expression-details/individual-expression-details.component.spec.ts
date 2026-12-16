@@ -1,4 +1,5 @@
 import { provideLoadingIconColors } from '@sagebionetworks/explorers/testing';
+import { DEFAULT_LOADING_ICON_LABEL } from '@sagebionetworks/explorers/util';
 import { MODEL_AD_LOADING_ICON_COLORS } from '@sagebionetworks/model-ad/config';
 import { render, screen } from '@testing-library/angular';
 import { MessageService } from 'primeng/api';
@@ -62,8 +63,8 @@ async function setup({
 
 describe('IndividualExpressionDetailsComponent', () => {
   it('should show the loading icon while loading', async () => {
-    const { container } = await setup({ isLoading: true });
-    expect(container.querySelector('.loading-icon')).toBeVisible();
+    await setup({ isLoading: true });
+    expect(screen.getByRole('status', { name: DEFAULT_LOADING_ICON_LABEL })).toBeVisible();
   });
 
   it('should render nothing when there are no records', async () => {
