@@ -2569,6 +2569,44 @@ describe('ComparisonToolService', () => {
         expect(lastSelectedParam()).toEqual('row-2');
       }));
 
+      it('should write a row clicked while the URL echoes the previous click', fakeAsync(() => {
+        connectService();
+        enableRowSelection();
+        flushInitialUrlSync();
+        showResults(['row-1', 'row-2', 'row-3']);
+        service.selectRow('row-2');
+        tick();
+        const echoedParams = deserializeComparisonToolUrlParams(
+          getLastNavigateCall()?.[1]?.queryParams ?? {},
+        );
+
+        service.selectRow('row-3');
+        paramsSubject.next(echoedParams);
+        tick();
+
+        expect(lastSelectedParam()).toEqual('row-3');
+      }));
+
+      it('should write a sort changed while the URL echoes the previous click', fakeAsync(() => {
+        connectService();
+        enableRowSelection();
+        flushInitialUrlSync();
+        showResults(['row-1', 'row-2']);
+        service.selectRow('row-2');
+        tick();
+        const echoedParams = deserializeComparisonToolUrlParams(
+          getLastNavigateCall()?.[1]?.queryParams ?? {},
+        );
+
+        service.setSort([{ field: 'name', order: -1 }]);
+        paramsSubject.next(echoedParams);
+        tick();
+
+        const queryParams = getLastNavigateCall()?.[1]?.queryParams;
+        expect(queryParams?.sortFields).toEqual('name');
+        expect(queryParams?.sortOrders).toEqual('-1');
+      }));
+
       it('should remove selected from the URL when nothing is selected', fakeAsync(() => {
         connectService();
         enableRowSelection();

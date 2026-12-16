@@ -1965,7 +1965,8 @@ export class ComparisonToolService<T> {
     }
 
     // Apply all batched changes in a single update
-    if (Object.keys(queryUpdates).length > 0) {
+    const hasQueryUpdates = Object.keys(queryUpdates).length > 0;
+    if (hasQueryUpdates) {
       this.updateQuery(queryUpdates);
     }
 
@@ -1983,7 +1984,11 @@ export class ComparisonToolService<T> {
       this.selectRowFromUrl(resolvedSelectedRowId);
     }
 
-    if (!options.isFirstLoad) {
+    // A URL that changes nothing is an echo of the last write, so any difference from the cache is
+    // a change made since, which the next sync still has to write.
+    const appliedFromUrl =
+      hasQueryUpdates || resolvedPinnedItems !== null || resolvedSelectedRowId !== undefined;
+    if (!options.isFirstLoad && appliedFromUrl) {
       this.updateSyncedStateCache();
     }
   }
