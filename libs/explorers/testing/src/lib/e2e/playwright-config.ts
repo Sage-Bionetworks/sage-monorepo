@@ -29,7 +29,7 @@ export function defineExplorerPlaywrightConfig(appName: ExplorerAppName, configF
     forbidOnly: isCI,
     retries: isCI ? CI_RETRIES : 0,
     workers: isCI ? CI_WORKERS : undefined,
-    reporter: isCI ? [['list'], ['html', { open: 'never' }]] : 'html',
+    reporter: isCI ? [['failures'], ['html', { open: 'never' }]] : 'html',
     use: {
       baseURL,
       trace: 'on-first-retry',
