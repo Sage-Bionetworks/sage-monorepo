@@ -2140,7 +2140,7 @@ export class ComparisonToolService<T> {
       sortFields: !isDefaultSort && sortFields.length ? sortFields : null,
       sortOrders: !isDefaultSort && sortOrders.length ? sortOrders : null,
       filterSelections: hasFilters ? options.selectedFilters : null,
-      selectedRowId: isRowSelectionEnabled ? options.selectedRowId : undefined,
+      selectedRowId: isRowSelectionEnabled ? options.selectedRowId : null,
     };
   }
 

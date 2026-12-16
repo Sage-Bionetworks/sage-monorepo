@@ -2621,7 +2621,7 @@ describe('ComparisonToolService', () => {
         expect(lastSelectedParam()).toBeNull();
       }));
 
-      it('should never write selected when row selection is off', fakeAsync(() => {
+      it('should never write a selected row when row selection is off', fakeAsync(() => {
         connectService();
         flushInitialUrlSync();
         showResults(['row-1', 'row-2']);
@@ -2632,7 +2632,7 @@ describe('ComparisonToolService', () => {
         const navigateCalls = (mockRouter.navigate as jest.Mock).mock.calls;
         expect(navigateCalls.length).toBeGreaterThan(0);
         for (const [, navigationExtras] of navigateCalls) {
-          expect(navigationExtras.queryParams).not.toHaveProperty('selected');
+          expect(navigationExtras.queryParams.selected ?? null).toBeNull();
         }
       }));
 
@@ -3022,6 +3022,18 @@ describe('ComparisonToolService', () => {
           showResults(['row-1', 'row-2']);
 
           expect(service.selectedRowId()).toBeNull();
+        }));
+
+        it('should remove selected from the URL when row selection is off', fakeAsync(() => {
+          injectService();
+          connectService(mockComparisonToolDataConfig, {
+            initialParams: { selectedRowId: 'row-2' },
+          });
+          Object.assign(mockActivatedRoute.snapshot?.queryParams ?? {}, { selected: 'row-2' });
+
+          flushInitialUrlSync();
+
+          expect(lastSelectedParam()).toBeNull();
         }));
       });
     });
