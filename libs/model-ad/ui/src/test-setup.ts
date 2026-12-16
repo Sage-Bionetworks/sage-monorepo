@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom';
 import {
+  disableChartAnimation,
   mockElementClientSize,
   mockResizeObserver,
   mockSvgGetBBox,
@@ -7,6 +8,7 @@ import {
 import { setupZoneTestEnv } from 'jest-preset-angular/setup-env/zone';
 setupZoneTestEnv();
 
+disableChartAnimation();
 mockElementClientSize();
 mockResizeObserver();
 mockSvgGetBBox();
