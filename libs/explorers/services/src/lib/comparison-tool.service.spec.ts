@@ -2716,6 +2716,17 @@ describe('ComparisonToolService', () => {
             );
           }));
 
+          it("should select the fetched row under its own id when the URL's id differs in case", fakeAsync(() => {
+            connectWithFetch({ selectedRowId: 'row-30~astro' }, () => of(row('row-30~Astro')));
+            flushInitialUrlSync();
+
+            showResults(['row-1', 'row-2']);
+
+            expect(service.selectedRowId()).toBe('row-30~Astro');
+            expect(service.selectedRow()).toEqual(row('row-30~Astro'));
+            expect(lastSelectedParam()).toBe('row-30~Astro');
+          }));
+
           it('should select the first result when the fetch finds no row', fakeAsync(() => {
             connectWithFetch({ selectedRowId: 'row-30' }, () => of(undefined));
 

@@ -1514,6 +1514,7 @@ export class ComparisonToolService<T> {
 
     if (row) {
       this.fetchedSelectedRowSignal.set(row);
+      this.selectedRowIdSignal.set(this.rowId(row));
       return;
     }
     // The auto-select effect picks the first row once the table isn't loading, so a URL change that
