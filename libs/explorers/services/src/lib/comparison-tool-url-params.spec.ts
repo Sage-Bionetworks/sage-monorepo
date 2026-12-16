@@ -246,6 +246,10 @@ describe('serializeComparisonToolUrlParams', () => {
     });
   });
 
+  it('should remove selected from the URL when the selected row id is empty', () => {
+    expect(serialize({ selectedRowId: '' })).toEqual({ selected: null });
+  });
+
   it('should remove a param from the URL when its list in the state is empty', () => {
     // The router removes a query param whose value is null.
     expect(serialize({ categories: [], pinnedItems: [], sortFields: [], sortOrders: [] })).toEqual({

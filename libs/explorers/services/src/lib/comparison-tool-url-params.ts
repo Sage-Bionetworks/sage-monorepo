@@ -2,6 +2,7 @@ import { Params } from '@angular/router';
 import {
   DEFAULT_SORT_ORDER,
   RESERVED_COMPARISON_TOOL_QUERY_PARAM_KEYS,
+  SELECTED_ROW_QUERY_PARAM_KEY,
 } from '@sagebionetworks/explorers/constants';
 import { ComparisonToolUrlParams, SortOrder } from '@sagebionetworks/explorers/models';
 import {
@@ -56,7 +57,7 @@ export function deserializeComparisonToolUrlParams(
     });
   }
 
-  const selectedRowIds = parseCommaSeparatedQueryParam(params['selected']);
+  const selectedRowIds = parseCommaSeparatedQueryParam(params[SELECTED_ROW_QUERY_PARAM_KEY]);
   if (selectedRowIds.length > 0) {
     result.selectedRowId = selectedRowIds[0];
   }
@@ -64,7 +65,9 @@ export function deserializeComparisonToolUrlParams(
   // The tool writes one row id, so a list means the URL was edited or built elsewhere. Only the
   // first row is selected.
   if (selectedRowIds.length > 1) {
-    logger?.warn(MULTIPLE_SELECTED_ROWS_MESSAGE, { selected: params['selected'] });
+    logger?.warn(MULTIPLE_SELECTED_ROWS_MESSAGE, {
+      selected: params[SELECTED_ROW_QUERY_PARAM_KEY],
+    });
   }
 
   const filterSelections = deserializeFilterSelections(params);
@@ -90,28 +93,23 @@ export function serializeComparisonToolUrlParams(
   serializeArrayParam(params, 'pinned', state.pinnedItems);
   serializeArrayParam(params, 'sortFields', state.sortFields);
   serializeNumberArrayParam(params, 'sortOrders', state.sortOrders);
-  serializeStringParam(params, 'selected', state.selectedRowId);
+  serializeArrayParam(params, SELECTED_ROW_QUERY_PARAM_KEY, state.selectedRowId);
   serializeFilterSelections(params, state.filterSelections, currentQueryParams);
 
   return params;
 }
 
+// A single value, such as the selected row id, is written as a one-item list, and an empty one
+// removes the key like an empty list does.
 function serializeArrayParam(
   params: Params,
   key: string,
-  value: string[] | null | undefined,
+  value: string | string[] | null | undefined,
 ): void {
-  if (value && value.length > 0) {
-    params[key] = stringifyCommaSeparatedQueryParam(value);
-  } else if (value !== undefined) {
-    params[key] = null;
-  }
-}
-
-function serializeStringParam(params: Params, key: string, value: string | null | undefined): void {
-  if (value) {
-    params[key] = stringifyCommaSeparatedQueryParam([value]);
-  } else if (value !== undefined) {
+  const values = typeof value === 'string' ? [value].filter(Boolean) : value;
+  if (values && values.length > 0) {
+    params[key] = stringifyCommaSeparatedQueryParam(values);
+  } else if (values !== undefined) {
     params[key] = null;
   }
 }

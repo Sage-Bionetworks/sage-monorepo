@@ -1,6 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Params, Router } from '@angular/router';
-import { DEFAULT_SORT_ORDER } from '@sagebionetworks/explorers/constants';
+import {
+  DEFAULT_SORT_ORDER,
+  SELECTED_ROW_QUERY_PARAM_KEY,
+} from '@sagebionetworks/explorers/constants';
 import { BehaviorSubject, firstValueFrom } from 'rxjs';
 import { INVALID_SORT_ORDERS_MESSAGE } from './comparison-tool-url-params';
 import { ComparisonToolUrlService } from './comparison-tool-url.service';
@@ -113,18 +116,24 @@ describe('ComparisonToolUrlService', () => {
 
   describe('selected row', () => {
     it('should navigate when only the selected row differs from the URL', () => {
-      mockActivatedRoute.snapshot = { queryParams: { selected: 'row1' } } as any;
+      mockActivatedRoute.snapshot = {
+        queryParams: { [SELECTED_ROW_QUERY_PARAM_KEY]: 'row1' },
+      } as any;
 
       service.syncToUrl({ selectedRowId: 'row2' });
 
       expect(mockRouter.navigate).toHaveBeenCalledWith(
         [],
-        expect.objectContaining({ queryParams: expect.objectContaining({ selected: 'row2' }) }),
+        expect.objectContaining({
+          queryParams: expect.objectContaining({ [SELECTED_ROW_QUERY_PARAM_KEY]: 'row2' }),
+        }),
       );
     });
 
     it('should skip navigation when the selected row matches the URL', () => {
-      mockActivatedRoute.snapshot = { queryParams: { selected: 'row1' } } as any;
+      mockActivatedRoute.snapshot = {
+        queryParams: { [SELECTED_ROW_QUERY_PARAM_KEY]: 'row1' },
+      } as any;
 
       service.syncToUrl({ selectedRowId: 'row1' });
 

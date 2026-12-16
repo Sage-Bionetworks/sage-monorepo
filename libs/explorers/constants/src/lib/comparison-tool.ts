@@ -1,11 +1,13 @@
 import { NavigationLink, SortOrder } from '@sagebionetworks/explorers/models';
 
+export const SELECTED_ROW_QUERY_PARAM_KEY = 'selected';
+
 export const RESERVED_COMPARISON_TOOL_QUERY_PARAM_KEYS = new Set([
   'pinned',
   'categories',
   'sortFields',
   'sortOrders',
-  'selected',
+  SELECTED_ROW_QUERY_PARAM_KEY,
 ]);
 
 /**

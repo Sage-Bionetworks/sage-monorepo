@@ -6,6 +6,7 @@ import {
   KEEP_COMPARISON_TOOL_STATE,
   MAX_PIN_LIMIT,
   NO_NOUNS,
+  SELECTED_ROW_QUERY_PARAM_KEY,
 } from '@sagebionetworks/explorers/constants';
 import {
   ComparisonToolColumn,
@@ -2545,7 +2546,8 @@ describe('ComparisonToolService', () => {
         tick();
       };
 
-      const lastSelectedParam = () => getLastNavigateCall()?.[1]?.queryParams?.selected;
+      const lastSelectedParam = () =>
+        getLastNavigateCall()?.[1]?.queryParams?.[SELECTED_ROW_QUERY_PARAM_KEY];
 
       it('should write the automatically selected first row to the URL', fakeAsync(() => {
         connectService();
@@ -2681,7 +2683,7 @@ describe('ComparisonToolService', () => {
         const navigateCalls = (mockRouter.navigate as jest.Mock).mock.calls;
         expect(navigateCalls.length).toBeGreaterThan(0);
         for (const [, navigationExtras] of navigateCalls) {
-          expect(navigationExtras.queryParams.selected ?? null).toBeNull();
+          expect(navigationExtras.queryParams[SELECTED_ROW_QUERY_PARAM_KEY] ?? null).toBeNull();
         }
       }));
 
@@ -3078,7 +3080,9 @@ describe('ComparisonToolService', () => {
           connectService(mockComparisonToolDataConfig, {
             initialParams: { selectedRowId: 'row-2' },
           });
-          Object.assign(mockActivatedRoute.snapshot?.queryParams ?? {}, { selected: 'row-2' });
+          Object.assign(mockActivatedRoute.snapshot?.queryParams ?? {}, {
+            [SELECTED_ROW_QUERY_PARAM_KEY]: 'row-2',
+          });
 
           flushInitialUrlSync();
 

@@ -80,7 +80,7 @@ describe('ComparisonToolShareURLButtonComponent', () => {
       const { ctService } = await setup({ viewConfig: { rowSelectionEnabled } });
       await user.hover(getShareUrlButton());
 
-      const tooltip = getShareUrlTooltip(rowSelectionEnabled, ctService.nouns());
+      const tooltip = getShareUrlTooltip({ ...ctService.nouns(), rowSelectionEnabled });
       await waitFor(() => {
         expect(screen.getByRole('tooltip', { name: tooltip })).toBeVisible();
       });

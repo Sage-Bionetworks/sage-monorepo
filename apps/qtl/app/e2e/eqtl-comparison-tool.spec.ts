@@ -1,5 +1,9 @@
 import { expect, Page, test } from '@playwright/test';
-import { DEFAULT_PAGE_SIZE, MAX_PIN_LIMIT } from '@sagebionetworks/explorers/constants';
+import {
+  DEFAULT_PAGE_SIZE,
+  MAX_PIN_LIMIT,
+  SELECTED_ROW_QUERY_PARAM_KEY,
+} from '@sagebionetworks/explorers/constants';
 import {
   clickRowByName,
   closeTutorialDialog,
@@ -600,7 +604,7 @@ test.describe('eQTL comparison tool', () => {
     test('a URL naming a result selects it and shows it in the sidebar', async ({ page }) => {
       const [, , third] = await fetchFirstPage(page);
 
-      await openWithParams(page, { selected: [third.composite_id] });
+      await openWithParams(page, { [SELECTED_ROW_QUERY_PARAM_KEY]: [third.composite_id] });
 
       await expectSelectedRow(page, third.composite_id);
       await expectSidebarShows(page, third);
@@ -612,7 +616,7 @@ test.describe('eQTL comparison tool', () => {
       const [offPage] = (await fetchEqtls(page)).slice(DEFAULT_PAGE_SIZE);
       expect(offPage).toBeDefined();
 
-      await openWithParams(page, { selected: [offPage.composite_id] });
+      await openWithParams(page, { [SELECTED_ROW_QUERY_PARAM_KEY]: [offPage.composite_id] });
 
       await expectSidebarShows(page, offPage);
       await expect(getSelectedRows(page)).toHaveCount(0);
@@ -624,7 +628,7 @@ test.describe('eQTL comparison tool', () => {
       const [firstExcitatory] = await fetchEqtlsInCellClass(page, EXCITATORY_NEURON_CELL_CLASS);
 
       await openWithParams(page, {
-        selected: [astrocyte.composite_id],
+        [SELECTED_ROW_QUERY_PARAM_KEY]: [astrocyte.composite_id],
         [CELL_CLASS_FILTER.queryParamKey]: [EXCITATORY_NEURON_CELL_CLASS],
       });
 
@@ -635,7 +639,7 @@ test.describe('eQTL comparison tool', () => {
     test('a URL with a malformed row id selects the first result', async ({ page }) => {
       const [first] = await fetchFirstPage(page);
 
-      await openWithParams(page, { selected: ['not-a-row'] });
+      await openWithParams(page, { [SELECTED_ROW_QUERY_PARAM_KEY]: ['not-a-row'] });
 
       await expectSelectedRow(page, first.composite_id);
       await expectSelectedParam(page, first.composite_id);
