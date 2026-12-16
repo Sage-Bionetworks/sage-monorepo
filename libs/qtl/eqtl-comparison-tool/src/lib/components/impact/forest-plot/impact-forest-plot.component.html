@@ -2,13 +2,8 @@
   <!-- TODO: add the info tooltip once its wiki ID exists (EX-284) -->
   <figcaption class="impact-forest-plot-title">{{ title }}</figcaption>
   @if (isLoading()) {
-    <div
-      class="impact-forest-plot-loading"
-      role="status"
-      [attr.aria-label]="loadingLabel"
-      [style.height.px]="chartHeight"
-    >
-      <explorers-loading-icon />
+    <div class="impact-forest-plot-loading" [style.height.px]="chartHeight">
+      <explorers-loading-icon [label]="loadingLabel" />
     </div>
   } @else {
     <div

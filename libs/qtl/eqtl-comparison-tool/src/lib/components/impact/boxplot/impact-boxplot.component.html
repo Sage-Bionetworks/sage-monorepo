@@ -4,13 +4,8 @@
     {{ titlePrefix }} <br />({{ cellSubclass().name }})
   </figcaption>
   @if (isLoading()) {
-    <div
-      class="impact-boxplot-loading"
-      role="status"
-      [attr.aria-label]="loadingLabel()"
-      [style.height.px]="chartHeight"
-    >
-      <explorers-loading-icon />
+    <div class="impact-boxplot-loading" [style.height.px]="chartHeight">
+      <explorers-loading-icon [label]="loadingLabel()" />
     </div>
   } @else {
     <div
