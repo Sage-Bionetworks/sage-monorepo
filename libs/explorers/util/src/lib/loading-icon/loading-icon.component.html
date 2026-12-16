@@ -1,4 +1,5 @@
-<div class="loading-icon" [ngStyle]="customColors">
+<div class="loading-icon" role="status" [attr.aria-label]="label()" [ngStyle]="customColors">
+  <span class="visually-hidden">{{ label() }}</span>
   <div class="loading-icon-inner">
     <div class="spinner">
       <div class="spinner-container">
