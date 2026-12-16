@@ -1,3 +1,14 @@
+---
+paths:
+  - 'apps/agora/**'
+  - 'apps/model-ad/**'
+  - 'apps/qtl/**'
+  - 'libs/agora/**'
+  - 'libs/explorers/**'
+  - 'libs/model-ad/**'
+  - 'libs/qtl/**'
+---
+
 # Figma MCP
 
 The Figma MCP server is configured project-wide in [`.mcp.json`](../../.mcp.json) at the repo root. Tools are exposed under `mcp__figma__*`.
