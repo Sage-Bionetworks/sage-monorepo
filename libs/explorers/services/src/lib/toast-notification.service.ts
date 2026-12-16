@@ -1,6 +1,9 @@
 import { inject, Injectable } from '@angular/core';
 import { MessageService } from 'primeng/api';
-import { TOAST_DURATION_MS } from '@sagebionetworks/explorers/constants';
+import { getToastDurationMs } from '@sagebionetworks/explorers/constants';
+
+type TimedToastSeverity = 'info' | 'success' | 'warn';
+
 @Injectable({ providedIn: 'root' })
 export class ToastNotificationService {
   private readonly messageService = inject(MessageService);
@@ -12,45 +15,26 @@ export class ToastNotificationService {
       summary: 'Error',
       detail: message,
     });
-
-    setTimeout(() => {
-      this.messageService.clear();
-    }, TOAST_DURATION_MS);
   }
 
   showWarning(message: string) {
-    this.messageService.add({
-      severity: 'warn',
-      summary: 'Warning',
-      detail: message,
-    });
-
-    setTimeout(() => {
-      this.messageService.clear();
-    }, TOAST_DURATION_MS);
+    this.showTimed('warn', 'Warning', message);
   }
 
   showSuccess(message: string) {
-    this.messageService.add({
-      severity: 'success',
-      summary: 'Success',
-      detail: message,
-    });
-
-    setTimeout(() => {
-      this.messageService.clear();
-    }, TOAST_DURATION_MS);
+    this.showTimed('success', 'Success', message);
   }
 
   showInfo(message: string) {
-    this.messageService.add({
-      severity: 'info',
-      summary: 'Info',
-      detail: message,
-    });
+    this.showTimed('info', 'Info', message);
+  }
 
-    setTimeout(() => {
-      this.messageService.clear();
-    }, TOAST_DURATION_MS);
+  private showTimed(severity: TimedToastSeverity, summary: string, message: string) {
+    this.messageService.add({
+      severity,
+      summary,
+      detail: message,
+      life: getToastDurationMs(message),
+    });
   }
 }
