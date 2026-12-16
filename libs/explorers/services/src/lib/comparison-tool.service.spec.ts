@@ -2607,6 +2607,55 @@ describe('ComparisonToolService', () => {
         expect(queryParams?.sortOrders).toEqual('-1');
       }));
 
+      it.each([
+        ['a header link', true],
+        ['a plain navigation', false],
+      ])(
+        'should keep the selected row and write it to the URL when coming back to the CT through %s',
+        (_, keepState) =>
+          fakeAsync(() => {
+            connectService();
+            enableRowSelection();
+            flushInitialUrlSync();
+            showResults(['row-1', 'row-2']);
+            service.selectRow('row-2');
+            tick();
+
+            service.disconnect();
+            (mockActivatedRoute.snapshot as { queryParams: Record<string, string> }).queryParams =
+              {};
+            if (keepState) {
+              currentNavigation.set(keepStateNavigation);
+            }
+            (mockRouter.navigate as jest.Mock).mockClear();
+            connectService();
+            tick();
+
+            expect(service.selectedRowId()).toBe('row-2');
+            expect(lastSelectedParam()).toEqual('row-2');
+          })(),
+      );
+
+      it('should keep the selected row selected when Pin All pins it', fakeAsync(() => {
+        const pinAllFetch: PinAllFetch<Row> = () =>
+          of({ rows: [row('row-1'), row('row-2')], totalElements: 2 });
+        connectService(mockComparisonToolDataConfig, { pinAllFetch });
+        enableRowSelection();
+        flushInitialUrlSync();
+        showResults(['row-1', 'row-2', 'row-3']);
+        service.selectRow('row-2');
+        tick();
+
+        service.pinAll();
+        tick();
+        showResults(['row-3'], { rowId: 'row-2', inResults: false });
+
+        expect(service.isPinned('row-2')).toBe(true);
+        expect(service.selectedRowId()).toBe('row-2');
+        expect(service.selectedRow()).toEqual(row('row-2'));
+        expect(lastSelectedParam()).toEqual('row-2');
+      }));
+
       it('should remove selected from the URL when nothing is selected', fakeAsync(() => {
         connectService();
         enableRowSelection();

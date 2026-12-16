@@ -549,6 +549,8 @@ test.describe('eQTL comparison tool', () => {
       const chiclets = page.getByRole('list', { name: SIDEBAR_CHICLET_LIST_NAME });
       await expect(chiclets).toContainText(eqtl.variant);
       await expect(chiclets).toContainText(eqtl.gene_symbol);
+      await expect(chiclets).toContainText(eqtl.cell_class);
+      await expect(chiclets).toContainText(eqtl.cell_subclass);
     };
 
     const openWithParams = (page: Page, records: Record<string, string[]>) =>
@@ -607,7 +609,8 @@ test.describe('eQTL comparison tool', () => {
     test('a URL naming a result on another page keeps it selected and shows it in the sidebar', async ({
       page,
     }) => {
-      const offPage = (await fetchEqtls(page))[DEFAULT_PAGE_SIZE + 2];
+      const [offPage] = (await fetchEqtls(page)).slice(DEFAULT_PAGE_SIZE);
+      expect(offPage).toBeDefined();
 
       await openWithParams(page, { selected: [offPage.composite_id] });
 

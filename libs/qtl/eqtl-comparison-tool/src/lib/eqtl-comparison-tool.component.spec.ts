@@ -257,8 +257,16 @@ describe('EqtlComparisonToolComponent', () => {
     describe('named by the URL', () => {
       const offPageEqtl: Eqtl = { ...eqtlMock, composite_id: 'rs2120461~ENSG00000142599~astro2' };
 
-      const openUrlNaming = async (eqtl: Eqtl) => {
+      const openUrlNaming = async (
+        eqtl: Eqtl,
+        { selectedFilters }: { selectedFilters?: Record<string, string[]> } = {},
+      ) => {
         const result = await setup(mockPage([eqtlMock, otherEqtl]));
+        if (selectedFilters) {
+          jest
+            .spyOn(result.comparisonToolService, 'selectedFilters')
+            .mockReturnValue(selectedFilters);
+        }
         (result.eqtlService.getEqtls as jest.Mock).mockReturnValue(of(mockPage([eqtl])));
         (result.urlService.params$ as BehaviorSubject<ComparisonToolUrlParams>).next({
           selectedRowId: eqtl.composite_id,
@@ -270,10 +278,12 @@ describe('EqtlComparisonToolComponent', () => {
       };
 
       it('should fetch that one eQTL under the current filters', async () => {
-        const { eqtlService } = await openUrlNaming(offPageEqtl);
+        const selectedFilters = { cellClass: [offPageEqtl.cell_class] };
+        const { eqtlService } = await openUrlNaming(offPageEqtl, { selectedFilters });
 
         expect(jest.mocked(eqtlService.getEqtls).mock.lastCall?.[0]).toEqual(
           expect.objectContaining({
+            ...selectedFilters,
             items: [offPageEqtl.composite_id],
             itemFilterType: ItemFilterTypeQuery.Include,
             pageNumber: 0,
