@@ -2752,6 +2752,43 @@ describe('ComparisonToolService', () => {
             expect(service.selectedRow()).toEqual(row('row-3'));
           }));
 
+          it('should fetch the selected row, without reporting it missing, when the pin limit trims its pin after the results land', fakeAsync(() => {
+            const loggerErrorSpy = jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+            const selectedRowFetch = jest.fn(() => of(row('row-3')));
+            connectWithFetch(
+              { pinnedItems: ['row-2', 'row-3'], selectedRowId: 'row-3' },
+              selectedRowFetch,
+            );
+            service.setPinLimit(1);
+            const pinnedRows$ = new Subject<ComparisonToolFetchResult<Row>>();
+            service.fetchPinned(pinnedRows$);
+            showResults(['row-1']);
+
+            pinnedRows$.next({ data: rows('row-2', 'row-3'), totalCount: 2 });
+            pinnedRows$.complete();
+            tick();
+
+            expect(selectedRowFetch).toHaveBeenCalledWith(expect.anything(), 'row-3');
+            expect(service.selectedRow()).toEqual(row('row-3'));
+            expect(loggerErrorSpy).not.toHaveBeenCalledWith(
+              SELECTED_ROW_NOT_FOUND_MESSAGE,
+              expect.anything(),
+            );
+          }));
+
+          it("should select the pinned row under its own id when the URL's pin and selection differ in case", fakeAsync(() => {
+            connectWithFetch({ pinnedItems: ['row-3~ASTRO'], selectedRowId: 'row-3~ASTRO' }, () =>
+              of(row('row-3~astro')),
+            );
+            service.fetchPinned(of({ data: rows('row-3~astro'), totalCount: 1 }));
+            tick();
+
+            showResults(['row-1']);
+
+            expect(service.selectedRowId()).toBe('row-3~astro');
+            expect(service.selectedRow()).toEqual(row('row-3~astro'));
+          }));
+
           it('should not fetch a selected row that is in the loaded results', fakeAsync(() => {
             const selectedRowFetch = jest.fn(() => of(row('row-2')));
             connectWithFetch({}, selectedRowFetch);

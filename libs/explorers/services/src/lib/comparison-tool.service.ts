@@ -1402,6 +1402,8 @@ export class ComparisonToolService<T> {
     }
     if (isTrimmed || (confirmsUrlPins && this.hasUnmatchedPins(cappedData))) {
       this.setPinnedItems(this.extractRowIds(cappedData), cappedData);
+      // Right away, so the not-found check never runs before the lookup starts.
+      this.lookUpMissingSelectedRow();
     }
   }
 
@@ -1528,18 +1530,26 @@ export class ComparisonToolService<T> {
   }
 
   /**
-   * Selects the row a URL names. A pinned row comes with the pinned fetch, or, when the pin limit
-   * trims it, is fetched once the results say it's there. Any other row may be on another page, or
-   * no longer in the results, so it's fetched by id when the CT can, and falls back to the first row
-   * when it isn't found. A lookup that fails, such as on a 503, leaves it selected, so the next
-   * unpinned fetch can look it up again. Without a fetch, the unpinned fetch's selected row lookup
-   * checks it.
+   * Selects the row a URL names. A pinned row comes with the pinned fetch, or, when the pinned rows
+   * drop its pin, such as when the pin limit trims it, is fetched by id. Any other row may be on
+   * another page, or no longer in the results, so it's fetched by id when the CT can, and falls back
+   * to the first row when it isn't found. A lookup that fails, such as on a 503, leaves it selected,
+   * so the next unpinned fetch can look it up again. Without a fetch, the unpinned fetch's selected
+   * row lookup checks it.
    */
   private selectRowFromUrl(id: string | null): void {
     this.selectedRowIdSignal.set(id);
     if (id === null || this.isPinned(id) || !this.selectedRowFetch) return;
 
     this.pendingSelectedRowIdSignal.set(id);
+  }
+
+  // Fetches the selected row by id, when the CT can, if it's neither loaded nor fetched.
+  private lookUpMissingSelectedRow(): void {
+    const selectedId = this.selectedRowIdSignal();
+    if (selectedId === null || this.selectedRowSignal() || !this.selectedRowFetch) return;
+
+    this.pendingSelectedRowIdSignal.set(selectedId);
   }
 
   // An answer about a row that's no longer selected, after a click or another URL change, is ignored.
@@ -1570,20 +1580,19 @@ export class ComparisonToolService<T> {
 
   /**
    * Acts on the unpinned fetch's answer about the selected row. If it's in the results but not
-   * loaded, such as a URL's pinned row that the pin limit trimmed, it's fetched by id when the CT
-   * can. If it isn't in the results, keeps a pinned selection, otherwise selects the first unpinned
-   * row, or nothing when there is none.
+   * loaded, such as after a failed lookup, it's fetched by id when the CT can. If it isn't in the
+   * results, keeps a pinned selection, otherwise selects the first unpinned row, or nothing when
+   * there is none.
    */
   private notifySelectedRowValidity(isInResults: boolean): void {
     if (!this.viewConfig().rowSelectionEnabled) return;
 
-    const selectedId = this.selectedRowIdSignal();
     if (isInResults) {
-      if (selectedId !== null && !this.selectedRowSignal() && this.selectedRowFetch) {
-        this.pendingSelectedRowIdSignal.set(selectedId);
-      }
+      this.lookUpMissingSelectedRow();
       return;
     }
+
+    const selectedId = this.selectedRowIdSignal();
 
     // The pins, not the pinned rows: an unpin's rows can arrive after the results that drop it.
     if (selectedId !== null && this.isPinned(selectedId)) return;
