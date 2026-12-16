@@ -2727,6 +2727,33 @@ describe('ComparisonToolService', () => {
             expect(lastSelectedParam()).toBe('row-30~Astro');
           }));
 
+          it("should fetch the URL's pinned row once the pin limit trims it", fakeAsync(() => {
+            const selectedRowFetch = jest.fn(() => of(row('row-3')));
+            connectWithFetch(
+              { pinnedItems: ['row-2', 'row-3'], selectedRowId: 'row-3' },
+              selectedRowFetch,
+            );
+            service.setPinLimit(1);
+            service.fetchPinned(of({ data: rows('row-2', 'row-3'), totalCount: 2 }));
+            tick();
+
+            showResults(['row-1'], { rowId: 'row-3', inResults: true });
+
+            expect(selectedRowFetch).toHaveBeenCalledWith(expect.anything(), 'row-3');
+            expect(service.selectedRow()).toEqual(row('row-3'));
+          }));
+
+          it('should not fetch a selected row that is in the loaded results', fakeAsync(() => {
+            const selectedRowFetch = jest.fn(() => of(row('row-2')));
+            connectWithFetch({}, selectedRowFetch);
+            showResults(['row-1', 'row-2']);
+            service.selectRow('row-2');
+
+            showResults(['row-1', 'row-2'], { rowId: 'row-2', inResults: true });
+
+            expect(selectedRowFetch).not.toHaveBeenCalled();
+          }));
+
           it('should select the first result when the fetch finds no row', fakeAsync(() => {
             connectWithFetch({ selectedRowId: 'row-30' }, () => of(undefined));
 

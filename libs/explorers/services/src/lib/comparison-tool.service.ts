@@ -1494,9 +1494,10 @@ export class ComparisonToolService<T> {
   }
 
   /**
-   * Selects the row a URL names. A pinned row is already loaded. Any other row may be on another page,
-   * or no longer in the results, so it's fetched by id when the CT can, and falls back to the first
-   * row when it isn't found. Without a fetch, the unpinned fetch's selected row lookup checks it.
+   * Selects the row a URL names. A pinned row comes with the pinned fetch, or, when the pin limit
+   * trims it, is fetched once the results say it's there. Any other row may be on another page, or
+   * no longer in the results, so it's fetched by id when the CT can, and falls back to the first row
+   * when it isn't found. Without a fetch, the unpinned fetch's selected row lookup checks it.
    */
   private selectRowFromUrl(id: string | null): void {
     this.selectedRowIdSignal.set(id);
@@ -1528,14 +1529,22 @@ export class ComparisonToolService<T> {
   }
 
   /**
-   * Acts on the unpinned fetch's answer about the selected row. If it isn't in the results, keeps a
-   * pinned selection, otherwise selects the first unpinned row, or nothing when there is none.
+   * Acts on the unpinned fetch's answer about the selected row. If it's in the results but not
+   * loaded, such as a URL's pinned row that the pin limit trimmed, it's fetched by id when the CT
+   * can. If it isn't in the results, keeps a pinned selection, otherwise selects the first unpinned
+   * row, or nothing when there is none.
    */
   private notifySelectedRowValidity(isInResults: boolean): void {
     if (!this.viewConfig().rowSelectionEnabled) return;
-    if (isInResults) return;
 
     const selectedId = this.selectedRowIdSignal();
+    if (isInResults) {
+      if (selectedId !== null && !this.selectedRowSignal() && this.selectedRowFetch) {
+        this.pendingSelectedRowIdSignal.set(selectedId);
+      }
+      return;
+    }
+
     // The pins, not the pinned rows: an unpin's rows can arrive after the results that drop it.
     if (selectedId !== null && this.isPinned(selectedId)) return;
 
