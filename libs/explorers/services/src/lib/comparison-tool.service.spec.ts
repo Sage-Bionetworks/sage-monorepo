@@ -3934,6 +3934,45 @@ describe('ComparisonToolService', () => {
         });
       });
 
+      // Loads the rows again the way a sort or filter does, so the table goes through loading
+      const refetchUnpinnedRows = (...ids: string[]) => {
+        const results$ = new Subject<ComparisonToolFetchResult<Row>>();
+        service.fetchUnpinned(results$);
+        TestBed.tick();
+        results$.next({ data: rows(...ids), totalCount: ids.length });
+        results$.complete();
+        TestBed.tick();
+      };
+
+      const missingRowReports = (spy: jest.SpyInstance) =>
+        spy.mock.calls.filter(([message]) => message === SELECTED_ROW_NOT_FOUND_MESSAGE);
+
+      it('reports a missing row once across fetches', () => {
+        const loggerErrorSpy = jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+        showUnpinnedRows('row-1');
+        service.selectRow('row-9');
+        TestBed.tick();
+
+        refetchUnpinnedRows('row-1');
+        refetchUnpinnedRows('row-1');
+
+        expect(missingRowReports(loggerErrorSpy)).toHaveLength(1);
+      });
+
+      it('reports another missing row', () => {
+        const loggerErrorSpy = jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+        showUnpinnedRows('row-1');
+        service.selectRow('row-9');
+        TestBed.tick();
+
+        service.selectRow('row-8');
+        TestBed.tick();
+
+        expect(loggerErrorSpy).toHaveBeenCalledWith(SELECTED_ROW_NOT_FOUND_MESSAGE, {
+          data: { selectedRowId: 'row-8' },
+        });
+      });
+
       it('reports no error when the selected row is loaded', () => {
         const loggerErrorSpy = jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
         showUnpinnedRows('row-1', 'row-2');

@@ -333,6 +333,9 @@ export class ComparisonToolService<T> {
   // a view with different id keys, the URL keeps it until that view's pinned rows land (see
   // `resolveUrlSyncState`).
   private lastConsistentUrlState: ComparisonToolUrlParams | null = null;
+  // The missing selected row last reported, so a row that stays missing across fetches is reported
+  // once rather than after every fetch.
+  private lastReportedMissingRowId: string | null = null;
 
   // Public Readonly Signals
   readonly viewConfig = this.viewConfigSignal.asReadonly();
@@ -692,6 +695,8 @@ export class ComparisonToolService<T> {
       if (selectedRowId === this.pendingSelectedRowIdSignal()) return;
       // A row a URL names, pinned or not, arrives with the table's first fetches.
       if (!this.hasCompletedUnpinnedFetch() || this.isLoadingTableData()) return;
+      if (selectedRowId === this.lastReportedMissingRowId) return;
+      this.lastReportedMissingRowId = selectedRowId;
       this.logger.error(SELECTED_ROW_NOT_FOUND_MESSAGE, { data: { selectedRowId } });
     });
 
