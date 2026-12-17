@@ -670,21 +670,29 @@ describe('ForestPlotChart', () => {
       expect(getOption().axisPointer).toBeUndefined();
     });
 
-    it('keeps every y-axis label regular when row hover is enabled without a selected category', () => {
-      makeChart({ rowHoverHighlightStyle: forestPlotRowHoverHighlightStyle });
-      const yAxis = getOption().yAxis as { axisLabel: { formatter?: unknown; rich?: unknown } };
-      expect(yAxis.axisLabel.formatter).toBeUndefined();
-      expect(yAxis.axisLabel.rich).toBeUndefined();
-      expect(getRegisteredEventNames()).not.toContain(updateAxisPointerEvent);
-    });
-
-    it.each([
+    const rowHoverCases = [
       {
         rowHover: 'enabled',
         rowHoverProps: { rowHoverHighlightStyle: forestPlotRowHoverHighlightStyle },
       },
       { rowHover: 'disabled', rowHoverProps: {} },
-    ])(
+    ];
+
+    it.each(rowHoverCases)(
+      'leaves y-axis labels unformatted without a selected category when row hover is $rowHover',
+      ({ rowHoverProps }) => {
+        makeChart(rowHoverProps);
+        const { axisLabel } = getOption().yAxis as {
+          axisLabel: { formatter?: unknown; rich?: unknown; width?: number };
+        };
+        expect(axisLabel.formatter).toBeUndefined();
+        expect(axisLabel.rich).toBeUndefined();
+        expect(axisLabel.width).toBeUndefined();
+        expect(getRegisteredEventNames()).not.toContain(updateAxisPointerEvent);
+      },
+    );
+
+    it.each(rowHoverCases)(
       'bolds only the selected y-axis category when row hover is $rowHover',
       ({ rowHoverProps }) => {
         const selectedCategory = forestPlotItems[1].yAxisCategory;
@@ -723,14 +731,6 @@ describe('ForestPlotChart', () => {
           backgroundColor: 'transparent',
         });
       }
-    });
-
-    it('leaves y-axis labels unformatted without a selected category', () => {
-      makeChart();
-      const yAxis = getOption().yAxis as { axisLabel: { formatter?: unknown; rich?: unknown } };
-      expect(yAxis.axisLabel.formatter).toBeUndefined();
-      expect(yAxis.axisLabel.rich).toBeUndefined();
-      expect((yAxis.axisLabel as { width?: number }).width).toBeUndefined();
     });
   });
 });
