@@ -2910,6 +2910,80 @@ describe('ComparisonToolService', () => {
             expect(service.selectedRowId()).toBe('row-1');
           }));
 
+          // A lookup that never answers, and records when it's cancelled
+          const hangingLookup = () => {
+            const state = { isCancelled: false };
+            const fetch = jest.fn<Observable<Row>, Parameters<SelectedRowFetch<Row>>>(
+              () =>
+                new Observable<Row>(() => () => {
+                  state.isCancelled = true;
+                }),
+            );
+            return { fetch, state };
+          };
+
+          const sortBy = (order: 1 | -1) => {
+            service.setSort([{ field: 'name', order }]);
+            tick();
+          };
+
+          it("should stop looking up the URL's row once another row is clicked", fakeAsync(() => {
+            const lookup = hangingLookup();
+            connectWithFetch({ selectedRowId: 'row-30' }, lookup.fetch);
+            flushInitialUrlSync();
+            showResults(['row-1', 'row-2']);
+
+            service.selectRow('row-2');
+            tick();
+            sortBy(-1);
+            sortBy(1);
+
+            expect(lookup.state.isCancelled).toBe(true);
+            expect(lookup.fetch).toHaveBeenCalledTimes(1);
+          }));
+
+          it("should stop looking up the URL's row once a URL change drops the selection", fakeAsync(() => {
+            const lookup = hangingLookup();
+            connectWithFetch({ selectedRowId: 'row-30' }, lookup.fetch);
+            flushInitialUrlSync();
+            showResults(['row-1', 'row-2']);
+
+            paramsSubject.next({});
+            tick();
+            sortBy(-1);
+
+            expect(lookup.state.isCancelled).toBe(true);
+            expect(lookup.fetch).toHaveBeenCalledTimes(1);
+          }));
+
+          it('should stop looking up a row once Pin All pins it, without reporting it missing', fakeAsync(() => {
+            const loggerErrorSpy = jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+            const lookup = hangingLookup();
+            injectService();
+            enableRowSelection();
+            connectService(mockComparisonToolDataConfig, {
+              initialParams: { selectedRowId: 'row-30' },
+              selectedRowFetch: lookup.fetch,
+              pinAllFetch: () => of({ rows: rows('row-1', 'row-30'), totalElements: 2 }),
+            });
+            flushInitialUrlSync();
+            showResults(['row-1', 'row-2']);
+
+            service.pinAll();
+            tick();
+            service.fetchPinned(of({ data: rows('row-1', 'row-30'), totalCount: 2 }));
+            tick();
+            sortBy(-1);
+
+            expect(loggerErrorSpy).not.toHaveBeenCalledWith(
+              SELECTED_ROW_NOT_FOUND_MESSAGE,
+              expect.anything(),
+            );
+            expect(lookup.state.isCancelled).toBe(true);
+            expect(lookup.fetch).toHaveBeenCalledTimes(1);
+            expect(service.selectedRow()).toEqual(row('row-30'));
+          }));
+
           it('should keep the row selected and warn when the fetch fails', fakeAsync(() => {
             const loggerWarnSpy = jest.spyOn(SourceLogger.prototype, 'warn').mockImplementation();
             connectWithFetch({ selectedRowId: 'row-30' }, failedRequest);

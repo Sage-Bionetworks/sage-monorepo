@@ -283,7 +283,10 @@ export class ComparisonToolService<T> {
   // A selected row a URL named, while it's being fetched to check that it's still in the results.
   private readonly pendingSelectedRowIdSignal = signal<string | null>(null);
   private readonly fetchedSelectedRowSignal = signal<T | undefined>(undefined);
-  private readonly selectedRowLookup$ = new Subject<{ id: string; query: ComparisonToolQuery }>();
+  private readonly selectedRowLookup$ = new Subject<{
+    id: string | null;
+    query: ComparisonToolQuery;
+  }>();
   private readonly hoveredRowIdSignal = signal<string | null>(null);
   // Falls back to the row a URL named, fetched by id, and then to the last matching row, since a sort
   // or page change can move the selected row off the rows on screen without deselecting it.
@@ -645,29 +648,11 @@ export class ComparisonToolService<T> {
       () => this.applyPinnedFetchFailure(),
     );
 
-    // switchMap cancels a lookup that a newer one supersedes, so only the latest answer applies.
+    // switchMap cancels a lookup that a newer one supersedes, so only the latest answer applies, and
+    // a null id cancels the lookup in flight.
     this.selectedRowLookup$
       .pipe(
-        switchMap(({ id, query }) =>
-          (this.selectedRowFetch?.(query, id) ?? EMPTY).pipe(
-            defaultIfEmpty(undefined),
-            map(
-              (row): SelectedRowLookupOutcome<T> =>
-                row ? { kind: 'found', row } : { kind: 'missing' },
-            ),
-            catchError((error) => {
-              reportHttpError(this.logger, SELECTED_ROW_FETCH_ERROR_MESSAGE, {
-                error,
-                level: HttpErrorReportLevelEnum.Warn,
-                tags: this.failureTags(),
-              });
-              return of<SelectedRowLookupOutcome<T>>({
-                kind: isBadRequestError(error) ? 'invalid' : 'failed',
-              });
-            }),
-            map((outcome) => ({ id, outcome })),
-          ),
-        ),
+        switchMap(({ id, query }) => (id === null ? EMPTY : this.lookUpSelectedRow(id, query))),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(({ id, outcome }) => this.applySelectedRowFetch(id, outcome));
@@ -677,9 +662,10 @@ export class ComparisonToolService<T> {
     effect(() => {
       const id = this.pendingSelectedRowIdSignal();
       const query = this.query();
-      if (id !== null) {
-        this.selectedRowLookup$.next({ id, query });
-      }
+      // A row pinned while it's looked up, such as by Pin All, comes with the pinned fetch instead.
+      // It stays pending, so it isn't reported missing before its pinned row lands.
+      const lookupId = id !== null && !this.isPinned(id) ? id : null;
+      this.selectedRowLookup$.next({ id: lookupId, query });
     });
 
     effect(() => {
@@ -1503,14 +1489,22 @@ export class ComparisonToolService<T> {
   private autoSelectFirstRow(): void {
     const unpinned = this.unpinnedDataSignal();
     if (unpinned.length > 0) {
-      this.selectedRowIdSignal.set(this.rowId(unpinned[0]));
+      this.setSelectedRowId(this.rowId(unpinned[0]));
     }
   }
 
   selectRow(id: string): void {
     if (!this.viewConfig().rowSelectionEnabled) return;
     if (this.selectedRowIdSignal() === id) return;
+    this.setSelectedRowId(id);
+  }
+
+  // Every selection change goes through here, so a lookup stops once its row is no longer selected.
+  private setSelectedRowId(id: string | null): void {
     this.selectedRowIdSignal.set(id);
+    if (this.pendingSelectedRowIdSignal() !== id) {
+      this.pendingSelectedRowIdSignal.set(null);
+    }
   }
 
   /**
@@ -1538,7 +1532,7 @@ export class ComparisonToolService<T> {
    * row lookup checks it.
    */
   private selectRowFromUrl(id: string | null): void {
-    this.selectedRowIdSignal.set(id);
+    this.setSelectedRowId(id);
     if (id === null || this.isPinned(id) || !this.selectedRowFetch) return;
 
     this.pendingSelectedRowIdSignal.set(id);
@@ -1552,6 +1546,29 @@ export class ComparisonToolService<T> {
     this.pendingSelectedRowIdSignal.set(selectedId);
   }
 
+  private lookUpSelectedRow(
+    id: string,
+    query: ComparisonToolQuery,
+  ): Observable<{ id: string; outcome: SelectedRowLookupOutcome<T> }> {
+    return (this.selectedRowFetch?.(query, id) ?? EMPTY).pipe(
+      defaultIfEmpty(undefined),
+      map(
+        (row): SelectedRowLookupOutcome<T> => (row ? { kind: 'found', row } : { kind: 'missing' }),
+      ),
+      catchError((error) => {
+        reportHttpError(this.logger, SELECTED_ROW_FETCH_ERROR_MESSAGE, {
+          error,
+          level: HttpErrorReportLevelEnum.Warn,
+          tags: this.failureTags(),
+        });
+        return of<SelectedRowLookupOutcome<T>>({
+          kind: isBadRequestError(error) ? 'invalid' : 'failed',
+        });
+      }),
+      map((outcome) => ({ id, outcome })),
+    );
+  }
+
   // An answer about a row that's no longer selected, after a click or another URL change, is ignored.
   private applySelectedRowFetch(id: string, outcome: SelectedRowLookupOutcome<T>): void {
     if (this.pendingSelectedRowIdSignal() === id) {
@@ -1561,7 +1578,7 @@ export class ComparisonToolService<T> {
 
     if (outcome.kind === 'found') {
       this.fetchedSelectedRowSignal.set(outcome.row);
-      this.selectedRowIdSignal.set(this.rowId(outcome.row));
+      this.setSelectedRowId(this.rowId(outcome.row));
       return;
     }
     if (outcome.kind === 'failed') return;
@@ -1570,7 +1587,7 @@ export class ComparisonToolService<T> {
     }
     // The auto-select effect picks the first row once the table isn't loading, so a URL change that
     // also changes the filters selects the first of the new results, not the old ones on screen.
-    this.selectedRowIdSignal.set(null);
+    this.setSelectedRowId(null);
   }
 
   setHoveredRowId(id: string | null): void {
@@ -1597,7 +1614,7 @@ export class ComparisonToolService<T> {
     // The pins, not the pinned rows: an unpin's rows can arrive after the results that drop it.
     if (selectedId !== null && this.isPinned(selectedId)) return;
 
-    this.selectedRowIdSignal.set(null);
+    this.setSelectedRowId(null);
     this.autoSelectFirstRow();
   }
 
