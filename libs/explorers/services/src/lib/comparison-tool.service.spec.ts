@@ -3022,6 +3022,22 @@ describe('ComparisonToolService', () => {
             );
           }));
 
+          it('should not show the row fetched earlier once the URL selects it again', fakeAsync(() => {
+            const lookups = [of(row('row-30')), new Subject<Row>()];
+            connectWithFetch({ selectedRowId: 'row-30' }, () => lookups.shift() ?? EMPTY);
+            flushInitialUrlSync();
+            showResults(['row-1', 'row-2']);
+            expect(service.selectedRow()).toEqual(row('row-30'));
+
+            service.selectRow('row-1');
+            tick();
+            paramsSubject.next({ selectedRowId: 'row-30' });
+            tick();
+
+            expect(service.selectedRowId()).toBe('row-30');
+            expect(service.selectedRow()).toBeUndefined();
+          }));
+
           it('should keep the row selected and warn when the fetch fails', fakeAsync(() => {
             const loggerWarnSpy = jest.spyOn(SourceLogger.prototype, 'warn').mockImplementation();
             connectWithFetch({ selectedRowId: 'row-30' }, failedRequest);
@@ -4264,6 +4280,20 @@ describe('ComparisonToolService', () => {
         expect(loggerErrorSpy).toHaveBeenCalledWith(SELECTED_ROW_NOT_FOUND_MESSAGE, {
           data: { selectedRowId: 'row-8' },
         });
+      });
+
+      it('reports a missing row again once it is selected again after another row', () => {
+        const loggerErrorSpy = jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+        showUnpinnedRows('row-1');
+        service.selectRow('row-9');
+        TestBed.tick();
+
+        service.selectRow('row-1');
+        TestBed.tick();
+        service.selectRow('row-9');
+        TestBed.tick();
+
+        expect(missingRowReports(loggerErrorSpy)).toHaveLength(2);
       });
 
       it('reports no error when the selected row is loaded', () => {

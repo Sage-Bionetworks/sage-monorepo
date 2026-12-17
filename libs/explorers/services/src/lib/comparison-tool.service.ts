@@ -338,7 +338,7 @@ export class ComparisonToolService<T> {
   // `resolveUrlSyncState`).
   private lastConsistentUrlState: ComparisonToolUrlParams | null = null;
   // The missing selected row last reported, so a row that stays missing across fetches is reported
-  // once rather than after every fetch.
+  // once rather than after every fetch. Selecting another row resets it.
   private lastReportedMissingRowId: string | null = null;
   // The selected row whose lookup failed, such as on a 503. It isn't missing, so it isn't reported
   // as missing; the next unpinned fetch says whether it's still in the results.
@@ -1520,14 +1520,24 @@ export class ComparisonToolService<T> {
   }
 
   // Every selection change goes through here, so a lookup stops once its row is no longer selected.
+  // Read untracked, since a fetch that answers right away calls it inside its caller's effect.
   private setSelectedRowId(id: string | null): void {
-    this.selectedRowIdSignal.set(id);
-    if (this.pendingSelectedRowIdSignal() !== id) {
-      this.pendingSelectedRowIdSignal.set(null);
-    }
-    if (this.failedLookupRowId !== id) {
-      this.failedLookupRowId = null;
-    }
+    untracked(() => {
+      this.selectedRowIdSignal.set(id);
+      if (this.pendingSelectedRowIdSignal() !== id) {
+        this.pendingSelectedRowIdSignal.set(null);
+      }
+      if (this.failedLookupRowId !== id) {
+        this.failedLookupRowId = null;
+      }
+      if (this.lastReportedMissingRowId !== id) {
+        this.lastReportedMissingRowId = null;
+      }
+      const fetchedRow = this.fetchedSelectedRowSignal();
+      if (fetchedRow !== undefined && this.rowId(fetchedRow) !== id) {
+        this.fetchedSelectedRowSignal.set(undefined);
+      }
+    });
   }
 
   /**
