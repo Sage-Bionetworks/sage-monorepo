@@ -7,6 +7,7 @@ import {
   expectPinnedResultsCount,
   expectPinnedRows,
   expectToastDetail,
+  expectToastDetailDuring,
   expectUnpinnedTableOnly,
   expectViewNounLabels,
   getPinAllButton,
@@ -589,13 +590,14 @@ test.describe('differential expression protein pinning', () => {
       const { rowIds: leadingRowIds } = await fetchLeadingGeneRows(page, MAX_PIN_LIMIT);
       const { maleProteins } = await fetchFiveProteinGeneRows(page);
 
-      await navigateByUrlWithPins(page, proteinCategories, [
-        ...leadingRowIds,
-        ...getRowIds(maleProteins),
-      ]);
-      await expectToastDetail(
+      await expectToastDetailDuring(
         page,
         getProteinPinLimitToast(`${leadingRowIds.length} proteins were`),
+        () =>
+          navigateByUrlWithPins(page, proteinCategories, [
+            ...leadingRowIds,
+            ...getRowIds(maleProteins),
+          ]),
       );
       await expectPinnedParams(page, leadingRowIds);
       await expectPinnedResultsCount(page, leadingRowIds.length, [
