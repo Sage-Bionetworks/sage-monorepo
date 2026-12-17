@@ -2,7 +2,12 @@ import { ComparisonToolNouns } from '@sagebionetworks/explorers/models';
 import { DEFAULT_VIEW_NOUN, NO_NOUNS } from './comparison-tool-copy';
 import { nounForCount, sentenceCase } from './noun-format';
 
-export const TOAST_DURATION_MS = 5000; // milliseconds
+export const TOAST_MIN_DURATION_MS = 5000;
+// An average adult reads about 240 words a minute
+export const TOAST_DURATION_PER_WORD_MS = 250;
+
+export const getToastDurationMs = (message: string): number =>
+  Math.max(TOAST_MIN_DURATION_MS, message.trim().split(/\s+/).length * TOAST_DURATION_PER_WORD_MS);
 
 export const getPinLimitWarning = (
   pinnedCount: number,

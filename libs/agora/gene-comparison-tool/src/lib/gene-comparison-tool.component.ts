@@ -28,7 +28,7 @@ import {
 } from '@sagebionetworks/agora/models';
 import { HelperService } from '@sagebionetworks/agora/services';
 import { HelpLinksComponent } from '@sagebionetworks/explorers/comparison-tool';
-import { URL_COPY_FAILED_MESSAGE } from '@sagebionetworks/explorers/constants';
+import { getToastDurationMs, URL_COPY_FAILED_MESSAGE } from '@sagebionetworks/explorers/constants';
 import {
   ErrorOverlayService,
   ComparisonToolService,
@@ -820,16 +820,7 @@ export class GeneComparisonToolComponent implements OnInit, AfterViewInit, OnDes
       message = `Only ${rows} rows were pinned, because you reached ${geneLimit}.${proteinNote}`;
     }
 
-    this.messageService.clear();
-    this.messageService.add({
-      severity: 'warn',
-      sticky: true,
-      summary: '',
-      detail: message,
-    });
-    setTimeout(() => {
-      this.messageService.clear();
-    }, 5000);
+    this.replaceToast('warn', message);
   }
 
   pinItems(genes: GCTGene[]) {
@@ -857,16 +848,15 @@ export class GeneComparisonToolComponent implements OnInit, AfterViewInit, OnDes
   }
 
   showProteinGeneAtLimitToast() {
+    this.replaceToast(
+      'warn',
+      `The row was not pinned because you reached the maximum of ${this.maxPinnedGenes} pinned genes. Only proteins belonging to an already-pinned gene can be added.`,
+    );
+  }
+
+  private replaceToast(severity: 'info' | 'warn', detail: string) {
     this.messageService.clear();
-    this.messageService.add({
-      severity: 'warn',
-      sticky: true,
-      summary: '',
-      detail: `The row was not pinned because you reached the maximum of ${this.maxPinnedGenes} pinned genes. Only proteins belonging to an already-pinned gene can be added.`,
-    });
-    setTimeout(() => {
-      this.messageService.clear();
-    }, 5000);
+    this.messageService.add({ severity, summary: '', detail, life: getToastDurationMs(detail) });
   }
 
   pinProteinsBatched(proteins: GCTGene[]) {
@@ -1029,16 +1019,10 @@ export class GeneComparisonToolComponent implements OnInit, AfterViewInit, OnDes
     const isCopied =
       this.copyUrlService.copy(window.location.href, GENE_COMPARISON_TOOL_SHARE_URL_COPY_SOURCE) ===
       CopyUrlOutcomeEnum.Copied;
-    this.messageService.clear();
-    this.messageService.add({
-      severity: isCopied ? 'info' : 'warn',
-      sticky: true,
-      summary: '',
-      detail: isCopied ? SHARE_URL_COPIED_MESSAGE : URL_COPY_FAILED_MESSAGE,
-    });
-    setTimeout(() => {
-      this.messageService.clear();
-    }, 5000);
+    this.replaceToast(
+      isCopied ? 'info' : 'warn',
+      isCopied ? SHARE_URL_COPIED_MESSAGE : URL_COPY_FAILED_MESSAGE,
+    );
   }
 
   /* ----------------------------------------------------------------------- */

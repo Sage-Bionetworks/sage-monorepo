@@ -5,7 +5,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { GCTGene } from '@sagebionetworks/agora/api-client';
 import { AGORA_LOADING_ICON_COLORS, QUERY_PARAMS } from '@sagebionetworks/agora/config';
-import { URL_COPY_FAILED_MESSAGE } from '@sagebionetworks/explorers/constants';
+import { getToastDurationMs, URL_COPY_FAILED_MESSAGE } from '@sagebionetworks/explorers/constants';
 import {
   CopyUrlService,
   provideExplorersConfig,
@@ -119,6 +119,17 @@ describe('GeneComparisonToolComponent', () => {
       expect(addSpy).toHaveBeenCalledWith(
         expect.objectContaining({ severity: 'info', detail: SHARE_URL_COPIED_MESSAGE }),
       );
+    });
+
+    it('closes the confirmation once it has had time to be read, instead of staying open', () => {
+      copySpy.mockReturnValue(true);
+
+      component.copyUrl();
+
+      expect(addSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ life: getToastDurationMs(SHARE_URL_COPIED_MESSAGE) }),
+      );
+      expect(addSpy).not.toHaveBeenCalledWith(expect.objectContaining({ sticky: true }));
     });
 
     it('tells the user to copy the URL themselves when the browser refuses the copy', () => {
