@@ -12,7 +12,7 @@ import {
   SourceLogger,
 } from '@sagebionetworks/explorers/services';
 import { provideLoadingIconColors } from '@sagebionetworks/explorers/testing';
-import { LoadingIconComponent } from '@sagebionetworks/explorers/util';
+import { DEFAULT_LOADING_ICON_LABEL, LoadingIconComponent } from '@sagebionetworks/explorers/util';
 import { Model, ModelOrganism, ModelService } from '@sagebionetworks/model-ad/api-client';
 import {
   MODEL_AD_LOADING_ICON_COLORS,
@@ -123,8 +123,8 @@ describe('ModelDetailsComponent', () => {
         isServer: true,
       };
 
-      const { component } = await setup(mouseModelMock, 'omics', null, mockPlatformService);
-      expect(component.container.querySelector('.loading-icon')).toBeVisible();
+      await setup(mouseModelMock, 'omics', null, mockPlatformService);
+      expect(screen.getByRole('status', { name: DEFAULT_LOADING_ICON_LABEL })).toBeVisible();
       expect(screen.queryByText(/This page isn't available/i)).not.toBeInTheDocument();
     });
   });
@@ -259,7 +259,9 @@ describe('ModelDetailsComponent', () => {
         formatHttpErrorReportMessage(MODEL_ERROR_MESSAGE, error),
         expect.objectContaining({ error: expect.any(HttpRequestError) }),
       );
-      expect(document.querySelector('.loading-icon')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('status', { name: DEFAULT_LOADING_ICON_LABEL }),
+      ).not.toBeInTheDocument();
     });
   });
 

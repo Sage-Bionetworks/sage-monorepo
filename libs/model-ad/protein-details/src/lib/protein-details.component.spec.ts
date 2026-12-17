@@ -1,7 +1,7 @@
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { PlatformService } from '@sagebionetworks/explorers/services';
 import { provideLoadingIconColors } from '@sagebionetworks/explorers/testing';
-import { LoadingIconComponent } from '@sagebionetworks/explorers/util';
+import { DEFAULT_LOADING_ICON_LABEL, LoadingIconComponent } from '@sagebionetworks/explorers/util';
 import {
   ModelIdentifierType,
   ProteomicsIndividualService,
@@ -70,8 +70,8 @@ describe('ProteinDetailsComponent', () => {
       isServer: true,
     };
 
-    const { component } = await setup(proteomicsIndividualMocks, mockPlatformService);
-    expect(component.container.querySelector('.loading-icon')).toBeVisible();
+    await setup(proteomicsIndividualMocks, mockPlatformService);
+    expect(screen.getByRole('status', { name: DEFAULT_LOADING_ICON_LABEL })).toBeVisible();
     expect(screen.queryByText(/This page isn't available/i)).not.toBeInTheDocument();
   });
 

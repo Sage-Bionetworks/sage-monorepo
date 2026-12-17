@@ -1,6 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, ViewEncapsulation } from '@angular/core';
+import { Component, inject, input, ViewEncapsulation } from '@angular/core';
 import { LOADING_ICON_COLORS } from '@sagebionetworks/explorers/constants';
+
+export const DEFAULT_LOADING_ICON_LABEL = 'Loading';
 
 @Component({
   selector: 'explorers-loading-icon',
@@ -11,6 +13,8 @@ import { LOADING_ICON_COLORS } from '@sagebionetworks/explorers/constants';
 })
 export class LoadingIconComponent {
   private readonly colors = inject(LOADING_ICON_COLORS);
+
+  label = input(DEFAULT_LOADING_ICON_LABEL);
 
   get customColors() {
     return {

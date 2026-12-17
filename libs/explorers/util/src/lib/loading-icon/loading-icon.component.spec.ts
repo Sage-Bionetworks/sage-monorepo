@@ -1,25 +1,27 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideLoadingIconColors } from '@sagebionetworks/explorers/testing';
-import { LoadingIconComponent } from './loading-icon.component';
+import { render, screen } from '@testing-library/angular';
+import { DEFAULT_LOADING_ICON_LABEL, LoadingIconComponent } from './loading-icon.component';
 
-describe('LoadingIcon', () => {
-  let component: LoadingIconComponent;
-  let fixture: ComponentFixture<LoadingIconComponent>;
+async function setup(inputs: { label?: string } = {}) {
+  return render(LoadingIconComponent, {
+    inputs,
+    providers: [provideLoadingIconColors()],
+  });
+}
 
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [],
-      providers: [provideLoadingIconColors()],
-    }).compileComponents();
+describe('LoadingIconComponent', () => {
+  it('shows a loading status named and announced with the default label', async () => {
+    await setup();
+    expect(screen.getByRole('status', { name: DEFAULT_LOADING_ICON_LABEL })).toHaveTextContent(
+      DEFAULT_LOADING_ICON_LABEL,
+    );
   });
 
-  beforeEach(async () => {
-    fixture = TestBed.createComponent(LoadingIconComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-  });
-
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('shows a loading status named and announced with the given label', async () => {
+    const geneDetailsLoadingLabel = 'Loading gene details';
+    await setup({ label: geneDetailsLoadingLabel });
+    expect(screen.getByRole('status', { name: geneDetailsLoadingLabel })).toHaveTextContent(
+      geneDetailsLoadingLabel,
+    );
   });
 });
