@@ -307,6 +307,22 @@ export class ComparisonToolService<T> {
       return [...rows, fetchedRow, previous?.value].find(isSelected);
     },
   });
+  // The pending row to look up. A row pinned while it's looked up, such as by Pin All, comes with the
+  // pinned fetch instead. It stays pending until its pinned row lands, so it isn't reported missing
+  // before then.
+  private readonly selectedRowLookupId = computed(() => {
+    const id = this.pendingSelectedRowIdSignal();
+    return id !== null && !this.isPinned(id) ? id : null;
+  });
+  // The parts of the query that can change whether a row is in the results. A page, sort, or pin
+  // change can't, so it doesn't send the lookup again.
+  private readonly selectedRowLookupScope = computed(
+    () => {
+      const { categories, filters, searchTerm } = this.querySignal();
+      return { categories, filters, searchTerm };
+    },
+    { equal: isEqual },
+  );
   private readonly isPinningAllSignal = signal(false);
   private readonly pinnedFetchFailedSignal = signal(false);
   private readonly unpinnedFetchFailedSignal = signal(false);
@@ -661,15 +677,13 @@ export class ComparisonToolService<T> {
       )
       .subscribe(({ id, outcome }) => this.applySelectedRowFetch(id, outcome));
 
-    // Asks again whenever the query changes while the row is pending, so a filter change in that
+    // Asks again whenever the filters change while the row is pending, so a filter change in that
     // window is answered under the new filters rather than by a lookup made under the old ones.
     effect(() => {
-      const id = this.pendingSelectedRowIdSignal();
-      const query = this.query();
-      // A row pinned while it's looked up, such as by Pin All, comes with the pinned fetch instead.
-      // It stays pending until its pinned row lands, so it isn't reported missing before then.
-      const lookupId = id !== null && !this.isPinned(id) ? id : null;
-      this.selectedRowLookup$.next({ id: lookupId, query });
+      const id = this.selectedRowLookupId();
+      this.selectedRowLookupScope();
+      const query = untracked(() => this.query());
+      this.selectedRowLookup$.next({ id, query });
     });
 
     effect(() => {

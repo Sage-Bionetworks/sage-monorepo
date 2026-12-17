@@ -21,7 +21,7 @@ import {
   mockComparisonToolDataConfigWithDropdowns,
 } from '@sagebionetworks/explorers/testing';
 import * as Sentry from '@sentry/angular';
-import { MessageService, SortMeta } from 'primeng/api';
+import { MessageService } from 'primeng/api';
 import { BehaviorSubject, defer, EMPTY, Observable, of, Subject, throwError } from 'rxjs';
 import { AppStorageService } from './app-storage.service';
 import { deserializeComparisonToolUrlParams } from './comparison-tool-url-params';
@@ -3195,18 +3195,38 @@ describe('ComparisonToolService', () => {
             ]);
           }));
 
-          it('should look the row up again under the new query when it changes while pending', fakeAsync(() => {
+          it('should look the row up again under the new filters when they change while pending', fakeAsync(() => {
             const { fetch, lookups } = trackedLookup();
             connectWithFetch({ selectedRowId: 'row-30' }, fetch);
             tick();
-            const newSort: SortMeta[] = [{ field: 'name', order: -1 }];
+            const [filter] = service.filters();
+            const newFilters = [
+              {
+                ...filter,
+                options: filter.options.map((option, i) => ({ ...option, selected: i === 0 })),
+              },
+            ];
 
-            service.setSort(newSort);
+            service.updateQuery({ filters: newFilters });
             tick();
 
             expect(lookups).toHaveLength(2);
             expect(lookups[0].cancelled).toBe(true);
-            expect(lookups[1].query.multiSortMeta).toEqual(newSort);
+            expect(lookups[1].query.filters).toEqual(newFilters);
+          }));
+
+          it('should keep the pending lookup when only the sort or page changes', fakeAsync(() => {
+            const { fetch, lookups } = trackedLookup();
+            connectWithFetch({ selectedRowId: 'row-30' }, fetch);
+            tick();
+
+            service.setSort([{ field: 'name', order: -1 }]);
+            tick();
+            service.updateQuery({ pageNumber: 1 });
+            tick();
+
+            expect(lookups).toHaveLength(1);
+            expect(lookups[0].cancelled).toBe(false);
           }));
 
           it('should not look the row up again once the lookup has answered', fakeAsync(() => {
