@@ -7,7 +7,7 @@ import {
   whenChartFontReady,
 } from '@sagebionetworks/explorers/charts';
 import { LOGGER } from '@sagebionetworks/web-shared/angular/logger';
-import { UNRESOLVED_CHART_COLORS_MESSAGE } from '../chart-colors';
+import { reportUnresolvedColors } from '../chart-colors';
 
 @Directive({
   selector: '[sageLegend]',
@@ -27,23 +27,18 @@ export class LegendDirective implements OnChanges, OnInit, OnDestroy {
     whenChartFontReady(() => {
       if (this.destroyed) return;
       this.legend = new LegendChart(this.el.nativeElement, this.getLegendProps());
-      this.reportUnresolvedColors();
+      reportUnresolvedColors(this.legend.colorResolver, this.logger);
     });
   }
 
   ngOnChanges(): void {
     this.legend?.setOptions(this.getLegendProps());
-    this.reportUnresolvedColors();
+    reportUnresolvedColors(this.legend?.colorResolver, this.logger);
   }
 
   ngOnDestroy() {
     this.destroyed = true;
     this.legend?.destroy();
-  }
-
-  private reportUnresolvedColors() {
-    const properties = this.legend?.colors.takeUnresolvedProperties() ?? [];
-    if (properties.length) this.logger.warn(UNRESOLVED_CHART_COLORS_MESSAGE, { properties });
   }
 
   private getLegendProps(): LegendProps {

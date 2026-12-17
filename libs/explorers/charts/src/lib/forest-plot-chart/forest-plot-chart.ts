@@ -2,8 +2,13 @@ import { ECharts, EChartsOption } from 'echarts';
 import { DARK_TOOLTIP } from '../constants';
 import { ForestPlotProps } from '../models';
 import { AXIS_STYLE, GRID_TOP, TEXT_STYLE } from '../point-plot-defaults';
-import { buildTooltip, disposeChart, initChart, setNoDataOption } from '../utils';
-import { ChartColorResolver } from '../utils/chart-color';
+import {
+  buildTooltip,
+  ChartColorResolver,
+  disposeChart,
+  initChart,
+  setNoDataOption,
+} from '../utils';
 import {
   buildBoldYAxisLabelFormatter,
   buildXAxis,
@@ -32,7 +37,7 @@ export function computeInitialHeight(rowCount: number): string {
 
 export class ForestPlotChart {
   chart: ECharts | undefined;
-  readonly colors = new ChartColorResolver();
+  readonly colorResolver = new ChartColorResolver();
   private resizeObserver: ResizeObserver | undefined;
   private ciLineHoverController: CILineHoverController | null = null;
 
@@ -55,10 +60,10 @@ export class ForestPlotChart {
 
   setOptions(props: ForestPlotProps) {
     if (!this.chart) return;
-    props = this.colors.resolveAll(props);
+    props = this.colorResolver.resolveAll(props);
 
     if (!props.items.length) {
-      setNoDataOption(this.chart, props.noDataStyle ?? 'textOnly', this.colors);
+      setNoDataOption(this.chart, props.noDataStyle ?? 'textOnly', this.colorResolver);
       return;
     }
 
@@ -95,7 +100,14 @@ export class ForestPlotChart {
 
     this.ciLineHoverController?.detach();
     this.ciLineHoverController = null;
-    const series = buildSeries(props, yAxisCategories, xMin, xMax, xTickPositions, this.colors);
+    const series = buildSeries(
+      props,
+      yAxisCategories,
+      xMin,
+      xMax,
+      xTickPositions,
+      this.colorResolver,
+    );
     const yAxisLabelFormatter =
       props.selectedYAxisCategory === undefined
         ? undefined
@@ -126,7 +138,7 @@ export class ForestPlotChart {
     };
 
     // notMerge must be set to true to override any existing options set on the chart
-    this.chart.setOption(this.colors.resolveAll(option), true);
+    this.chart.setOption(this.colorResolver.resolveAll(option), true);
 
     if (props.showCILineTooltip) {
       this.ciLineHoverController = new CILineHoverController(this.chart);

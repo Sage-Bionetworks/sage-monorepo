@@ -1,3 +1,4 @@
+import { MOCK_CHART_COLOR_TOKENS } from '@sagebionetworks/explorers/testing/jsdom';
 import {
   BoxplotSeriesOption,
   DatasetComponentOption,
@@ -20,6 +21,7 @@ import { PlotAreaMargins, BoxplotProps, CategoryPoint } from '../models';
 import { CappedCategoryPoint } from '../models/boxplot';
 import { initChart, setNoDataOption } from '../utils';
 import { BoxplotChart } from './boxplot-chart';
+import { findCustomPropertyColors } from '../testing/find-custom-property-colors';
 
 // Only the chart lifecycle is stubbed; the real utils are kept because getUniqueValues is what
 // derives the categories under test.
@@ -98,7 +100,7 @@ describe('BoxplotChart', () => {
   describe('setOptions -- no data', () => {
     it('calls setNoDataOption when there are neither points nor summaries', () => {
       const chart = makeChart({ points: [] });
-      expect(setNoDataOption).toHaveBeenCalledWith(mockChart, 'textOnly', chart.colors);
+      expect(setNoDataOption).toHaveBeenCalledWith(mockChart, 'textOnly', chart.colorResolver);
       expect(mockSetOption).not.toHaveBeenCalled();
     });
   });
@@ -141,11 +143,25 @@ describe('BoxplotChart', () => {
   });
 
   describe('color tokens', () => {
-    const grayProperty = '--color-gray-600';
-    const grayColor = '#aeb5bc';
+    const grayColor = MOCK_CHART_COLOR_TOKENS['--color-gray-600'];
 
-    beforeEach(() => document.documentElement.style.setProperty(grayProperty, grayColor));
-    afterEach(() => document.documentElement.style.removeProperty(grayProperty));
+    it.each<[string, BoxplotProps['chartStyle']]>([
+      ['minimal', 'minimal'],
+      ['gray grid', 'grayGrid'],
+    ])('hands ECharts no var() colors in the %s style', (_, chartStyle) => {
+      makeChart({
+        summaries: staticBoxplotSummaries,
+        chartStyle,
+        xAxisLabelTooltipFormatter: (params) => String(params.value),
+        pointCategoryColors: { Female: 'var(--color-gray-700)' },
+        laneBackgroundColors: ['var(--color-gray-100)', 'var(--color-white)'],
+        boxplotBoxStyle: { borderColor: 'var(--color-gray-1000)' },
+        axisTickLabelStyle: { color: 'var(--color-text-secondary)' },
+        axisLineStyle: { color: 'var(--color-gray-1000)' },
+        tooltipStyle: { backgroundColor: 'var(--color-gray-1000)' },
+      });
+      expect(findCustomPropertyColors(getOption())).toEqual([]);
+    });
 
     it('shades gray grid lanes in the gray color at the gray background opacity', () => {
       makeChart({ chartStyle: 'grayGrid' });

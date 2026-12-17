@@ -11,6 +11,7 @@ const CI_LABEL_GAP = 4;
 const CI_LABEL_COLOR = 'var(--color-text-secondary)';
 const CI_LABEL_STYLE = { fontSize: 14, textVerticalAlign: 'middle' };
 
+// TODO: confirm this near-gray with design (EX-368)
 const ZERO_LINE_COLOR = 'var(--color-gray-600)';
 const ZERO_LINE_STYLE = { lineWidth: 2, fill: 'none' };
 
@@ -30,7 +31,7 @@ export function resolveItemColor(
 
 export function ciLineSeries(
   props: ForestPlotProps,
-  colors: ChartColorResolver,
+  colorResolver: ChartColorResolver,
 ): CustomSeriesOption {
   const formatCILabel = props.ciLabelFormatter ?? ((value: number) => value.toPrecision(2));
   const ciLineWidth = props.ciLineWidth ?? CI_LINE_WIDTH;
@@ -38,7 +39,7 @@ export function ciLineSeries(
   const hoverAreaHeight = props.pointSize ?? DEFAULT_POINT_SIZE;
   const ciLabelStyle = {
     ...CI_LABEL_STYLE,
-    fill: colors.resolve(CI_LABEL_COLOR),
+    fill: colorResolver.resolve(CI_LABEL_COLOR),
     fontFamily: getChartFontFamily(),
   };
 
@@ -116,10 +117,10 @@ export function ciLineSeries(
 // for x=0. Any valid y-axis category works -- only the x=0 position matters.
 export function zeroLineSeries(
   yAxisCategories: string[],
-  colors: ChartColorResolver,
+  colorResolver: ChartColorResolver,
 ): CustomSeriesOption {
   const referenceCategory = yAxisCategories[0];
-  const zeroLineStyle = { ...ZERO_LINE_STYLE, stroke: colors.resolve(ZERO_LINE_COLOR) };
+  const zeroLineStyle = { ...ZERO_LINE_STYLE, stroke: colorResolver.resolve(ZERO_LINE_COLOR) };
   return {
     type: 'custom',
     clip: false,
@@ -256,7 +257,7 @@ export function buildSeries(
   xMin: number,
   xMax: number,
   xTickPositions: number[],
-  colors: ChartColorResolver,
+  colorResolver: ChartColorResolver,
 ): SeriesOption[] {
   return [
     ...(props.xAxisGridLineStyle || props.yAxisGridLineStyle
@@ -271,8 +272,8 @@ export function buildSeries(
           ),
         ]
       : []),
-    ...((props.showZeroLine ?? true) ? [zeroLineSeries(yAxisCategories, colors)] : []),
-    ciLineSeries(props, colors),
+    ...((props.showZeroLine ?? true) ? [zeroLineSeries(yAxisCategories, colorResolver)] : []),
+    ciLineSeries(props, colorResolver),
     dotSeries(props),
   ];
 }

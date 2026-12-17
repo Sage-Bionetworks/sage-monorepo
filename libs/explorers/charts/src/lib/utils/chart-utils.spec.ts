@@ -1,7 +1,10 @@
+import { MOCK_CHART_COLOR_TOKENS } from '@sagebionetworks/explorers/testing/jsdom';
+import * as echarts from 'echarts';
 import { ECharts } from 'echarts';
 import { GRAY_BACKGROUND_OPACITY } from '../constants';
 import { ChartColorResolver } from './chart-color';
 import { disposeChart, initChart, setNoDataOption } from './chart-utils';
+import { findCustomPropertyColors } from '../testing/find-custom-property-colors';
 
 describe('initChart', () => {
   it('observes the chart element so the chart follows its size', () => {
@@ -36,11 +39,19 @@ describe('disposeChart', () => {
 });
 
 describe('setNoDataOption', () => {
-  const grayProperty = '--color-gray-600';
-  const grayRgb = '174,181,188';
+  const grayColor = MOCK_CHART_COLOR_TOKENS['--color-gray-600'];
 
-  beforeEach(() => document.documentElement.style.setProperty(grayProperty, '#aeb5bc'));
-  afterEach(() => document.documentElement.style.removeProperty(grayProperty));
+  it.each(['textOnly', 'grayBackground'] as const)(
+    'hands ECharts no var() colors in the %s style',
+    (noDataStyle) => {
+      const chart = { setOption: jest.fn() } as unknown as ECharts;
+
+      setNoDataOption(chart, noDataStyle, new ChartColorResolver());
+
+      const [option] = jest.mocked(chart.setOption).mock.calls[0];
+      expect(findCustomPropertyColors(option)).toEqual([]);
+    },
+  );
 
   it('fills a gray background with the gray color at the gray background opacity', () => {
     const chart = { setOption: jest.fn() } as unknown as ECharts;
@@ -49,7 +60,7 @@ describe('setNoDataOption', () => {
 
     const [option] = jest.mocked(chart.setOption).mock.calls[0];
     expect(option).toMatchObject({
-      backgroundColor: `rgba(${grayRgb},${GRAY_BACKGROUND_OPACITY})`,
+      backgroundColor: echarts.color.modifyAlpha(grayColor, GRAY_BACKGROUND_OPACITY),
     });
   });
 });

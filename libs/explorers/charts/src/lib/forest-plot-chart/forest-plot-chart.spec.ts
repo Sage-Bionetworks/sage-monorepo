@@ -1,3 +1,4 @@
+import { MOCK_CHART_COLOR_TOKENS } from '@sagebionetworks/explorers/testing/jsdom';
 import { EChartsOption } from 'echarts';
 import { CallbackDataParams } from 'echarts/types/dist/shared';
 import { DARK_TOOLTIP, DEFAULT_COLOR } from '../constants';
@@ -5,8 +6,7 @@ import { forestPlotItems, forestPlotRowHoverHighlightStyle } from '../mocks';
 import { ForestPlotItem, ForestPlotProps } from '../models';
 import { GRID_TOP } from '../point-plot-defaults';
 import { TooltipOption } from '../types';
-import { initChart, setNoDataOption } from '../utils';
-import { ChartColorResolver } from '../utils/chart-color';
+import { ChartColorResolver, initChart, setNoDataOption } from '../utils';
 import { APP_FONT_FAMILY_PROPERTY, getChartFontFamily } from '../utils/chart-font';
 import { TOOLTIP_NOTCH_CLASS } from '../utils/tooltip-utils';
 import {
@@ -40,9 +40,10 @@ import {
   POINT_TOOLTIP_TRANSITION_DURATION_S,
   resolveItemColor,
 } from './forest-plot-series';
+import { findCustomPropertyColors } from '../testing/find-custom-property-colors';
 
 jest.mock('../utils', () => ({
-  disposeChart: jest.requireActual('../utils').disposeChart,
+  ...jest.requireActual('../utils'),
   initChart: jest.fn(),
   setNoDataOption: jest.fn(),
   buildTooltip: jest.fn((base) => base),
@@ -86,16 +87,11 @@ describe('ciLineSeries', () => {
     return rendered.children.filter((element) => element.type === 'text');
   }
 
-  const secondaryTextProperty = '--color-text-secondary';
-  const secondaryTextColor = '#4a5056';
+  const secondaryTextColor = MOCK_CHART_COLOR_TOKENS['--color-text-secondary'];
 
-  afterEach(() => {
-    document.documentElement.style.removeProperty(APP_FONT_FAMILY_PROPERTY);
-    document.documentElement.style.removeProperty(secondaryTextProperty);
-  });
+  afterEach(() => document.documentElement.style.removeProperty(APP_FONT_FAMILY_PROPERTY));
 
   it('draws the CI labels in the secondary text color', () => {
-    document.documentElement.style.setProperty(secondaryTextProperty, secondaryTextColor);
     const ciLabels = renderCILabels();
     expect(ciLabels).toHaveLength(2);
     ciLabels.forEach((label) => expect(label.style?.fill).toBe(secondaryTextColor));
@@ -316,12 +312,16 @@ describe('ForestPlotChart', () => {
   describe('setOptions — no items', () => {
     it('calls setNoDataOption with textOnly by default', () => {
       const chart = makeChart({ items: [] });
-      expect(setNoDataOption).toHaveBeenCalledWith(mockChart, 'textOnly', chart.colors);
+      expect(setNoDataOption).toHaveBeenCalledWith(mockChart, 'textOnly', chart.colorResolver);
     });
 
     it('calls setNoDataOption with custom noDataStyle', () => {
       const chart = makeChart({ items: [], noDataStyle: 'grayBackground' });
-      expect(setNoDataOption).toHaveBeenCalledWith(mockChart, 'grayBackground', chart.colors);
+      expect(setNoDataOption).toHaveBeenCalledWith(
+        mockChart,
+        'grayBackground',
+        chart.colorResolver,
+      );
     });
 
     it('does not call chart.setOption', () => {
@@ -470,7 +470,7 @@ describe('ForestPlotChart', () => {
 
     it('leaves the tooltip in the chart when there are no y-axis label tooltips', () => {
       const chart = makeChart();
-      expect(getOption().tooltip).toEqual(chart.colors.resolveAll(DARK_TOOLTIP));
+      expect(getOption().tooltip).toEqual(chart.colorResolver.resolveAll(DARK_TOOLTIP));
     });
 
     it('passes the raw category to yAxisLabelTooltipFormatter when the label is bold', () => {
@@ -532,20 +532,12 @@ describe('ForestPlotChart', () => {
   });
 
   describe('setOptions -- color tokens', () => {
-    const tooltipProperty = '--color-tooltip';
-    const tooltipColor = '#63676c';
-    const gridLineProperty = '--color-gray-200';
-    const gridLineColor = '#f1f3f5';
-    const zeroLineProperty = '--color-gray-600';
-    const zeroLineColor = '#aeb5bc';
     const rowBandProperty = '--color-gray-700';
-    const rowBandColor = '#878e95';
-    const tokenColors: Record<string, string> = {
-      [tooltipProperty]: tooltipColor,
-      [gridLineProperty]: gridLineColor,
-      [zeroLineProperty]: zeroLineColor,
-      [rowBandProperty]: rowBandColor,
-    };
+    const tooltipColor = MOCK_CHART_COLOR_TOKENS['--color-tooltip'];
+    const gridLineProperty = '--color-gray-200';
+    const gridLineColor = MOCK_CHART_COLOR_TOKENS[gridLineProperty];
+    const zeroLineColor = MOCK_CHART_COLOR_TOKENS['--color-gray-600'];
+    const rowBandColor = MOCK_CHART_COLOR_TOKENS[rowBandProperty];
     const plotArea = { coordSys: { x: 0, y: 0, width: 100, height: 100 } };
     const coordApi = { coord: () => [0, 50] };
 
@@ -555,16 +547,28 @@ describe('ForestPlotChart', () => {
     ) => { children: { style: { stroke: string } }[] };
     type ZeroLineRenderItem = (params: unknown, api: unknown) => { style: { stroke: string } };
 
-    beforeEach(() => {
-      Object.entries(tokenColors).forEach(([property, color]) =>
-        document.documentElement.style.setProperty(property, color),
-      );
-    });
-
-    afterEach(() => {
-      Object.keys(tokenColors).forEach((property) =>
-        document.documentElement.style.removeProperty(property),
-      );
+    it('hands ECharts no var() colors', () => {
+      makeChart({
+        items: [...forestPlotItems, { ...forestPlotItems[0], color: 'var(--color-gray-1000)' }],
+        selectedYAxisCategory: forestPlotItems[0].yAxisCategory,
+        yAxisLabelTooltipFormatter: (category) => category,
+        defaultLineColor: 'var(--color-gray-700)',
+        defaultPointColor: 'var(--color-gray-1000)',
+        showCILabels: true,
+        xAxisLineStyle: { width: 1, color: 'var(--color-gray-1000)' },
+        yAxisLineStyle: { width: 1, color: 'var(--color-gray-1000)' },
+        xAxisTickLabelStyle: { color: 'var(--color-text-secondary)' },
+        yAxisTickLabelStyle: { color: 'var(--color-text)' },
+        xAxisGridLineStyle: { width: 1, color: 'var(--color-gray-500)', type: 'dashed' },
+        yAxisGridLineStyle: { width: 1, color: `var(${gridLineProperty})`, type: 'solid' },
+        rowHoverHighlightStyle: {
+          backgroundColor: `var(${rowBandProperty})`,
+          backgroundOpacity: 0.15,
+          thickness: 13,
+        },
+        tooltipStyle: { backgroundColor: 'var(--color-gray-1000)' },
+      });
+      expect(findCustomPropertyColors(getOption())).toEqual([]);
     });
 
     it('draws the zero line in its token color', () => {
@@ -810,9 +814,7 @@ describe('ForestPlotChart', () => {
       expect(yAxis.axisPointer.show).toBe(true);
       expect(yAxis.axisPointer.type).toBe('line');
       expect(yAxis.axisPointer.lineStyle.width).toBe(forestPlotRowHoverHighlightStyle.thickness);
-      expect(yAxis.axisPointer.lineStyle.color).toBe(
-        forestPlotRowHoverHighlightStyle.backgroundColor,
-      );
+      expect(yAxis.axisPointer.lineStyle.color).toBe(MOCK_CHART_COLOR_TOKENS['--color-gray-700']);
     });
 
     it('enables a top-level axisPointer with mousemove trigger for row hover', () => {

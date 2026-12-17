@@ -8,12 +8,12 @@ const plainColor = '#8b8ad1';
 
 describe('ChartColorResolver outside a browser', () => {
   it('leaves token colors unset without reporting them', () => {
-    const colors = new ChartColorResolver();
+    const colorResolver = new ChartColorResolver();
 
-    expect(colors.resolveAll({ backgroundColor: tooltipToken, color: plainColor })).toEqual({
+    expect(colorResolver.resolveAll({ backgroundColor: tooltipToken, color: plainColor })).toEqual({
       backgroundColor: undefined,
       color: plainColor,
     });
-    expect(colors.takeUnresolvedProperties()).toEqual([]);
+    expect(colorResolver.takeUnresolvedProperties()).toEqual([]);
   });
 });

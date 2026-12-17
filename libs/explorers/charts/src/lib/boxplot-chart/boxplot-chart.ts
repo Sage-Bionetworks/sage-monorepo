@@ -24,6 +24,7 @@ import {
   addXAxisValueToBoxplotSummaries,
   addXAxisValueToCategoryPoint,
   buildTooltip,
+  ChartColorResolver,
   disposeChart,
   formatCategoryPointsForBoxplotTransform,
   getCategoryPointColor,
@@ -34,7 +35,6 @@ import {
   initChart,
   setNoDataOption,
 } from '../utils';
-import { ChartColorResolver } from '../utils/chart-color';
 import { getBoxplotXAxisLabelStyle } from './boxplot-x-axis-label';
 
 const valueXAxisId = 'value-x-axis';
@@ -56,7 +56,7 @@ const cappedPointZ = pointZ + 1;
 
 export class BoxplotChart {
   chart: ECharts | undefined;
-  readonly colors = new ChartColorResolver();
+  readonly colorResolver = new ChartColorResolver();
   private resizeObserver: ResizeObserver | undefined;
 
   constructor(chartDom: HTMLDivElement | HTMLCanvasElement, boxplotProps: BoxplotProps) {
@@ -280,7 +280,7 @@ export class BoxplotChart {
 
   setOptions(boxplotProps: BoxplotProps) {
     if (!this.chart) return;
-    boxplotProps = this.colors.resolveAll(boxplotProps);
+    boxplotProps = this.colorResolver.resolveAll(boxplotProps);
 
     const {
       points,
@@ -316,7 +316,7 @@ export class BoxplotChart {
     const noSummaries = summaries == null || summaries.length === 0;
 
     if (noPoints && noSummaries) {
-      setNoDataOption(this.chart, noDataStyle, this.colors);
+      setNoDataOption(this.chart, noDataStyle, this.colorResolver);
       return;
     }
 
@@ -578,6 +578,6 @@ export class BoxplotChart {
     };
 
     // notMerge must be set to true to override any existing options set on the chart
-    this.chart.setOption(this.colors.resolveAll(option), true);
+    this.chart.setOption(this.colorResolver.resolveAll(option), true);
   }
 }

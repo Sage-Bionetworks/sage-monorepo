@@ -1,4 +1,8 @@
+// A color that is one custom property reference and nothing else, such as `var(--color-tooltip)`.
+// A fallback value (`var(--color-tooltip, #63676c)`) or a reference inside another color
+// (`rgb(var(--color-rgb))`) doesn't match, and is reported as unresolved.
 const CUSTOM_PROPERTY_COLOR = /^var\(\s*(--[\w-]+)\s*\)$/;
+const CUSTOM_PROPERTY_REFERENCE = 'var(';
 
 /**
  * Resolves CSS custom property colors, so chart props and options can name the app's color tokens
@@ -9,10 +13,12 @@ const CUSTOM_PROPERTY_COLOR = /^var\(\s*(--[\w-]+)\s*\)$/;
  * token colors. A token color that a `renderItem` draws from a chart constant goes through
  * `resolve`.
  *
- * A property with no value on the page leaves its color unset, so the chart, or ECharts, falls
- * back to its default color.
- * Outside a browser, as in server-side rendering, every token color is left unset and none is
- * reported.
+ * A token with no value on the page leaves its color unset (`undefined`). ECharts then uses its own
+ * default for that color, and a shape a custom series draws gets no stroke or fill from it. Outside
+ * a browser, as in server-side rendering, every token color is left unset and none is reported.
+ *
+ * The shared chart defaults in this library may only name tokens that have the same value in
+ * every explorers app. A color that an app overrides belongs in that app's chart props.
  */
 export class ChartColorResolver {
   private readonly unresolvedProperties = new Set<string>();
@@ -23,7 +29,11 @@ export class ChartColorResolver {
     return this.resolveWith(color, getRootStyle());
   }
 
-  /** Copies `value`, resolving every custom property color in it. */
+  /**
+   * Copies `value`, resolving every custom property color in it. Functions are kept as they are,
+   * so a formatter or `renderItem` that reads a color from the original props, rather than from
+   * this copy, still gets the `var()` string.
+   */
   resolveAll<T>(value: T): T {
     const rootStyle = getRootStyle();
     const resolveNode = (node: unknown): unknown => {
@@ -39,7 +49,10 @@ export class ChartColorResolver {
     return resolveNode(value) as T;
   }
 
-  /** Custom properties that had no value on the page and haven't been returned before. */
+  /**
+   * Custom properties that had no value on the page, and `var()` colors this resolver can't read,
+   * that haven't been returned before.
+   */
   takeUnresolvedProperties(): string[] {
     const properties = [...this.unresolvedProperties];
     this.unresolvedProperties.clear();
@@ -51,13 +64,17 @@ export class ChartColorResolver {
     color: string,
     rootStyle: CSSStyleDeclaration | undefined,
   ): string | undefined {
-    const property = CUSTOM_PROPERTY_COLOR.exec(color)?.[1];
-    if (!property) return color;
+    if (!color.includes(CUSTOM_PROPERTY_REFERENCE)) return color;
     if (!rootStyle) return undefined;
-    const value = rootStyle.getPropertyValue(property).trim();
+    const property = CUSTOM_PROPERTY_COLOR.exec(color)?.[1];
+    const value = property && rootStyle.getPropertyValue(property).trim();
     if (value) return value;
-    if (!this.reportedProperties.has(property)) this.unresolvedProperties.add(property);
+    this.addUnresolved(property || color);
     return undefined;
+  }
+
+  private addUnresolved(property: string): void {
+    if (!this.reportedProperties.has(property)) this.unresolvedProperties.add(property);
   }
 }
 

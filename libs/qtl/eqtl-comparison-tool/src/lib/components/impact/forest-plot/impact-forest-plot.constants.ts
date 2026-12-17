@@ -49,6 +49,7 @@ export const IMPACT_FOREST_PLOT_TOOLTIP_STYLE: TooltipStyle = {
   borderRadius: 2,
 };
 
+// TODO: confirm this near-gray with design (EX-368)
 export const IMPACT_FOREST_PLOT_ROW_HOVER_HIGHLIGHT_STYLE: RowHoverHighlightStyle = {
   backgroundColor: 'var(--color-gray-700)',
   backgroundOpacity: 0.15,

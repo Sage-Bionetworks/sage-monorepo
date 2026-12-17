@@ -17,6 +17,7 @@ export const IMPACT_BOXPLOT_PLOT_AREA_MARGINS: PlotAreaMargins = {
 export const IMPACT_BOXPLOT_MAX_BOX_WIDTH_PX = 50;
 
 export const IMPACT_BOXPLOT_COLORS = {
+  // TODO: confirm the near-gray lane color with design (EX-368)
   laneBackgrounds: ['var(--color-gray-100)', 'var(--color-white)'],
   boxBorder: 'var(--color-gray-1000)',
   axisLine: 'var(--color-gray-1000)',

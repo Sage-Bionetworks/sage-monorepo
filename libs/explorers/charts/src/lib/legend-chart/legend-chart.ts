@@ -1,13 +1,12 @@
 import { ECharts, EChartsOption } from 'echarts';
 import { grayGridBaseChartTheme, minimalBaseChartTheme } from '../chart-theme/base-theme';
 import { LegendProps } from '../models';
-import { disposeChart, initChart } from '../utils';
-import { ChartColorResolver } from '../utils/chart-color';
+import { ChartColorResolver, disposeChart, initChart } from '../utils';
 
 export class LegendChart {
   private readonly INITIAL_CHART_HEIGHT = '25px';
   chart: ECharts | undefined;
-  readonly colors = new ChartColorResolver();
+  readonly colorResolver = new ChartColorResolver();
   private resizeObserver: ResizeObserver | undefined;
 
   constructor(chartDom: HTMLDivElement | HTMLCanvasElement, legendProps: LegendProps) {
@@ -24,7 +23,7 @@ export class LegendChart {
 
   setOptions(legendProps: LegendProps) {
     if (!this.chart) return;
-    legendProps = this.colors.resolveAll(legendProps);
+    legendProps = this.colorResolver.resolveAll(legendProps);
 
     const { pointStyles, chartStyle } = legendProps;
 
@@ -56,6 +55,6 @@ export class LegendChart {
     };
 
     // notMerge must be set to true to override any existing options set on the chart
-    this.chart.setOption(this.colors.resolveAll(option), true);
+    this.chart.setOption(this.colorResolver.resolveAll(option), true);
   }
 }

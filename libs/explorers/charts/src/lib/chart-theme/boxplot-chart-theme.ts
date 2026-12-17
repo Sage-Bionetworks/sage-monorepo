@@ -1,5 +1,6 @@
 import type { SeriesOption } from 'echarts';
 import {
+  BOXPLOT_BOX_BORDER_COLOR,
   DARK_TOOLTIP,
   GRAY_BACKGROUND_COLOR,
   GRAY_BACKGROUND_OPACITY,
@@ -13,7 +14,7 @@ import { grayGridBaseChartTheme, minimalBaseChartTheme } from './base-theme';
 export const minimalBoxplotChartTheme: BoxplotChartTheme = {
   ...minimalBaseChartTheme,
   boxplotItemStyle: {
-    borderColor: 'var(--color-gray-600)',
+    borderColor: BOXPLOT_BOX_BORDER_COLOR,
     borderWidth: 2,
     color: 'transparent',
   },

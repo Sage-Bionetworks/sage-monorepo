@@ -76,6 +76,8 @@ export const MOCK_CHART_COLOR_TOKENS: Readonly<Record<string, string>> = {
 };
 
 export function mockChartColorTokens(): void {
+  // A spec that sets `@jest-environment node` has no document to set the tokens on.
+  if (typeof document === 'undefined') return;
   const rootStyle = () => document.documentElement.style;
 
   beforeEach(() => {
