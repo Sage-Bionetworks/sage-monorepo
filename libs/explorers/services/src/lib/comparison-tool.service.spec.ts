@@ -3038,6 +3038,24 @@ describe('ComparisonToolService', () => {
             expect(service.selectedRow()).toBeUndefined();
           }));
 
+          it('should keep looking up rows after a fetch throws', fakeAsync(() => {
+            jest.spyOn(SourceLogger.prototype, 'warn').mockImplementation();
+            const selectedRowFetch = jest
+              .fn()
+              .mockImplementationOnce(() => {
+                throw requestError;
+              })
+              .mockReturnValue(of(row('row-40')));
+            connectWithFetch({ selectedRowId: 'row-30' }, selectedRowFetch);
+            tick();
+
+            paramsSubject.next({ selectedRowId: 'row-40' });
+            tick();
+
+            expect(selectedRowFetch).toHaveBeenCalledTimes(2);
+            expect(service.selectedRow()).toEqual(row('row-40'));
+          }));
+
           it('should keep the row selected and warn when the fetch fails', fakeAsync(() => {
             const loggerWarnSpy = jest.spyOn(SourceLogger.prototype, 'warn').mockImplementation();
             connectWithFetch({ selectedRowId: 'row-30' }, failedRequest);
@@ -3149,6 +3167,7 @@ describe('ComparisonToolService', () => {
           it('should not fetch a row the URL also pins', fakeAsync(() => {
             const selectedRowFetch = jest.fn(() => of(row('row-2')));
             connectWithFetch({ pinnedItems: ['row-2'], selectedRowId: 'row-2' }, selectedRowFetch);
+            tick();
 
             expect(selectedRowFetch).not.toHaveBeenCalled();
             expect(service.selectedRowId()).toBe('row-2');

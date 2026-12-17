@@ -42,6 +42,7 @@ import {
   catchError,
   combineLatest,
   defaultIfEmpty,
+  defer,
   EMPTY,
   finalize,
   map,
@@ -281,7 +282,8 @@ export class ComparisonToolService<T> {
   private readonly pendingUnpinnedFetchesSignal = signal(0);
   private readonly pendingPinnedFetchesSignal = signal(0);
   private readonly selectedRowIdSignal = signal<string | null>(null);
-  // The selected row while it's being fetched by id, to check that it's still in the results.
+  // The selected row while it's being fetched by id, to check that it's still in the results, or,
+  // once it's pinned during that fetch, until its pinned row lands.
   private readonly pendingSelectedRowIdSignal = signal<string | null>(null);
   private readonly fetchedSelectedRowSignal = signal<T | undefined>(undefined);
   private readonly selectedRowLookup$ = new Subject<{
@@ -1597,7 +1599,8 @@ export class ComparisonToolService<T> {
     id: string,
     query: ComparisonToolQuery,
   ): Observable<{ id: string; outcome: SelectedRowLookupOutcome<T> }> {
-    return (this.selectedRowFetch?.(query, id) ?? EMPTY).pipe(
+    // Deferred, so a fetch that throws ends this lookup as failed rather than the lookup stream.
+    return defer(() => this.selectedRowFetch?.(query, id) ?? EMPTY).pipe(
       defaultIfEmpty(undefined),
       map(
         (row): SelectedRowLookupOutcome<T> => (row ? { kind: 'found', row } : { kind: 'missing' }),
