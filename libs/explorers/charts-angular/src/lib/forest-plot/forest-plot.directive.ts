@@ -20,6 +20,8 @@ import {
   TooltipStyle,
   whenChartFontReady,
 } from '@sagebionetworks/explorers/charts';
+import { LOGGER } from '@sagebionetworks/web-shared/angular/logger';
+import { reportUnresolvedColors } from '../chart-colors';
 
 @Directive({
   selector: '[sageForestPlot]',
@@ -27,6 +29,7 @@ import {
 })
 export class ForestPlotDirective implements OnDestroy {
   private readonly el = inject(ElementRef);
+  private readonly logger = inject(LOGGER).forSource('ForestPlotDirective');
 
   items = input.required<ForestPlotItem[]>();
   title = input<string>();
@@ -100,12 +103,14 @@ export class ForestPlotDirective implements OnDestroy {
       whenChartFontReady(() => {
         if (this.destroyed) return;
         this.forestPlot = new ForestPlotChart(this.el.nativeElement, this.props());
+        reportUnresolvedColors(this.forestPlot.colorResolver, this.logger);
       }),
     );
 
     effect(() => {
       const currentProps = this.props();
       this.forestPlot?.setOptions(currentProps);
+      reportUnresolvedColors(this.forestPlot?.colorResolver, this.logger);
     });
   }
 

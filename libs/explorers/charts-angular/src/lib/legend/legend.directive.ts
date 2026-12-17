@@ -6,6 +6,8 @@ import {
   PointStyle,
   whenChartFontReady,
 } from '@sagebionetworks/explorers/charts';
+import { LOGGER } from '@sagebionetworks/web-shared/angular/logger';
+import { reportUnresolvedColors } from '../chart-colors';
 
 @Directive({
   selector: '[sageLegend]',
@@ -13,6 +15,7 @@ import {
 })
 export class LegendDirective implements OnChanges, OnInit, OnDestroy {
   private readonly el = inject(ElementRef);
+  private readonly logger = inject(LOGGER).forSource('LegendDirective');
 
   legend: LegendChart | undefined;
   private destroyed = false;
@@ -24,11 +27,13 @@ export class LegendDirective implements OnChanges, OnInit, OnDestroy {
     whenChartFontReady(() => {
       if (this.destroyed) return;
       this.legend = new LegendChart(this.el.nativeElement, this.getLegendProps());
+      reportUnresolvedColors(this.legend.colorResolver, this.logger);
     });
   }
 
   ngOnChanges(): void {
     this.legend?.setOptions(this.getLegendProps());
+    reportUnresolvedColors(this.legend?.colorResolver, this.logger);
   }
 
   ngOnDestroy() {

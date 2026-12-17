@@ -1,3 +1,4 @@
+import { MOCK_CHART_COLOR_TOKENS } from '@sagebionetworks/explorers/testing/jsdom';
 import {
   BoxplotSeriesOption,
   DatasetComponentOption,
@@ -12,6 +13,7 @@ import {
   CAPPED_POINT_SYMBOL,
   CAPPED_POINT_SYMBOL_SIZE,
   CAPPED_POINT_SERIES_NAME_SUFFIX,
+  GRAY_BACKGROUND_OPACITY,
 } from '../constants';
 import { staticBoxplotPoints, staticBoxplotSummaries } from '../mocks';
 import { minimalBoxplotChartTheme } from '../chart-theme/boxplot-chart-theme';
@@ -19,6 +21,7 @@ import { PlotAreaMargins, BoxplotProps, CategoryPoint } from '../models';
 import { CappedCategoryPoint } from '../models/boxplot';
 import { initChart, setNoDataOption } from '../utils';
 import { BoxplotChart } from './boxplot-chart';
+import { findCustomPropertyColors } from '../testing/find-custom-property-colors';
 
 // Only the chart lifecycle is stubbed; the real utils are kept because getUniqueValues is what
 // derives the categories under test.
@@ -96,8 +99,8 @@ describe('BoxplotChart', () => {
 
   describe('setOptions -- no data', () => {
     it('calls setNoDataOption when there are neither points nor summaries', () => {
-      makeChart({ points: [] });
-      expect(setNoDataOption).toHaveBeenCalledWith(mockChart, 'textOnly');
+      const chart = makeChart({ points: [] });
+      expect(setNoDataOption).toHaveBeenCalledWith(mockChart, 'textOnly', chart.colorResolver);
       expect(mockSetOption).not.toHaveBeenCalled();
     });
   });
@@ -136,6 +139,50 @@ describe('BoxplotChart', () => {
       expect(valueXAxis.type).toBe('value');
       expect(valueXAxis.axisLine.show).toBe(false);
       expect(categoryXAxis.axisLine.lineStyle).toEqual(axisLineStyle);
+    });
+  });
+
+  describe('color tokens', () => {
+    const grayColor = MOCK_CHART_COLOR_TOKENS['--color-gray-600'];
+
+    it.each<[string, BoxplotProps['chartStyle']]>([
+      ['minimal', 'minimal'],
+      ['gray grid', 'grayGrid'],
+    ])('hands ECharts no var() colors in the %s style', (_, chartStyle) => {
+      makeChart({
+        summaries: staticBoxplotSummaries,
+        chartStyle,
+        xAxisLabelTooltipFormatter: (params) => String(params.value),
+        pointCategoryColors: { Female: 'var(--color-gray-700)' },
+        laneBackgroundColors: ['var(--color-gray-100)', 'var(--color-white)'],
+        boxplotBoxStyle: { borderColor: 'var(--color-gray-1000)' },
+        axisTickLabelStyle: { color: 'var(--color-text-secondary)' },
+        axisLineStyle: { color: 'var(--color-gray-1000)' },
+        tooltipStyle: { backgroundColor: 'var(--color-gray-1000)' },
+      });
+      expect(findCustomPropertyColors(getOption())).toEqual([]);
+    });
+
+    it('shades gray grid lanes in the gray color at the gray background opacity', () => {
+      makeChart({ chartStyle: 'grayGrid' });
+      const series = getOption().series as {
+        type: string;
+        markArea?: { itemStyle?: { color?: string; opacity?: number } };
+      }[];
+      const boxplot = series.find((s) => s.type === 'boxplot');
+
+      expect(boxplot?.markArea?.itemStyle).toEqual({
+        color: grayColor,
+        opacity: GRAY_BACKGROUND_OPACITY,
+      });
+    });
+
+    it('draws box borders in the gray color by default', () => {
+      makeChart();
+      const series = getOption().series as { type: string; itemStyle?: { borderColor?: string } }[];
+      const boxplot = series.find((s) => s.type === 'boxplot');
+
+      expect(boxplot?.itemStyle?.borderColor).toBe(grayColor);
     });
   });
 

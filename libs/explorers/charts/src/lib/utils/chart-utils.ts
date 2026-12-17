@@ -1,6 +1,12 @@
 import * as echarts from 'echarts';
 import { ECharts, EChartsOption } from 'echarts';
-import { GRAY_BACKGROUND_COLOR } from '../constants';
+import {
+  GRAY_BACKGROUND_COLOR,
+  GRAY_BACKGROUND_OPACITY,
+  NO_DATA_GRAY_BACKGROUND_TEXT_COLOR,
+  NO_DATA_TEXT_COLOR,
+} from '../constants';
+import { ChartColorResolver } from './chart-color';
 import { getChartFontFamily } from './chart-font';
 
 // Chart must have initial height to be visible
@@ -52,17 +58,24 @@ export function resizeChartOnWindowResize(
   return resizeObserver;
 }
 
-export function setNoDataOption(chart: ECharts, noDataStyle: 'textOnly' | 'grayBackground') {
+export function setNoDataOption(
+  chart: ECharts,
+  noDataStyle: 'textOnly' | 'grayBackground',
+  colorResolver: ChartColorResolver,
+) {
+  const grayBackgroundColor = colorResolver.resolve(GRAY_BACKGROUND_COLOR);
   const noDataStyleOptions = {
     textOnly: {
       text: 'No data is currently available.',
-      textColor: 'rgb(174, 181, 188)',
+      textColor: NO_DATA_TEXT_COLOR,
       backgroundColor: 'transparent',
     },
     grayBackground: {
       text: 'Data unavailable',
-      textColor: '#4A5056',
-      backgroundColor: GRAY_BACKGROUND_COLOR,
+      textColor: NO_DATA_GRAY_BACKGROUND_TEXT_COLOR,
+      backgroundColor:
+        grayBackgroundColor &&
+        echarts.color.modifyAlpha(grayBackgroundColor, GRAY_BACKGROUND_OPACITY),
     },
   };
 
@@ -88,7 +101,7 @@ export function setNoDataOption(chart: ECharts, noDataStyle: 'textOnly' | 'grayB
   };
 
   // notMerge must be set to true to override any existing options set on the chart
-  chart.setOption(noDataOptions, true);
+  chart.setOption(colorResolver.resolveAll(noDataOptions), true);
 }
 
 /**

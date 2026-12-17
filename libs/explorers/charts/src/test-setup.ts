@@ -1,3 +1,4 @@
-import { mockResizeObserver } from '@sagebionetworks/explorers/testing/jsdom';
+import { mockChartColorTokens, mockResizeObserver } from '@sagebionetworks/explorers/testing/jsdom';
 
+mockChartColorTokens();
 mockResizeObserver();

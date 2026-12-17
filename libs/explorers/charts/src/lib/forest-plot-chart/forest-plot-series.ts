@@ -4,12 +4,16 @@ import { ForestPlotProps } from '../models';
 import { GridLineStyle } from '../models/axis';
 import { CI_LINE_WIDTH } from '../point-plot-defaults';
 import { GridCoordSys } from '../types';
+import { ChartColorResolver } from '../utils/chart-color';
 import { getChartFontFamily } from '../utils/chart-font';
 
 const CI_LABEL_GAP = 4;
-const CI_LABEL_STYLE = { fill: '#4a5056', fontSize: 14, textVerticalAlign: 'middle' };
+const CI_LABEL_COLOR = 'var(--color-text-secondary)';
+const CI_LABEL_STYLE = { fontSize: 14, textVerticalAlign: 'middle' };
 
-const ZERO_LINE_STYLE = { stroke: '#BCC0CA', lineWidth: 2, fill: 'none' };
+// TODO: confirm this near-gray with design (EX-368)
+const ZERO_LINE_COLOR = 'var(--color-gray-600)';
+const ZERO_LINE_STYLE = { lineWidth: 2, fill: 'none' };
 
 export const CI_LINE_SERIES_ID = 'forest-plot-ci-lines';
 export const DOT_SERIES_ID = 'forest-plot-dots';
@@ -25,12 +29,19 @@ export function resolveItemColor(
   return itemColor || propDefault || DEFAULT_COLOR;
 }
 
-export function ciLineSeries(props: ForestPlotProps): CustomSeriesOption {
+export function ciLineSeries(
+  props: ForestPlotProps,
+  colorResolver: ChartColorResolver,
+): CustomSeriesOption {
   const formatCILabel = props.ciLabelFormatter ?? ((value: number) => value.toPrecision(2));
   const ciLineWidth = props.ciLineWidth ?? CI_LINE_WIDTH;
   // A thin line is hard to hover, so a transparent line as tall as the point catches the pointer.
   const hoverAreaHeight = props.pointSize ?? DEFAULT_POINT_SIZE;
-  const ciLabelStyle = { ...CI_LABEL_STYLE, fontFamily: getChartFontFamily() };
+  const ciLabelStyle = {
+    ...CI_LABEL_STYLE,
+    fill: colorResolver.resolve(CI_LABEL_COLOR),
+    fontFamily: getChartFontFamily(),
+  };
 
   return {
     id: CI_LINE_SERIES_ID,
@@ -104,8 +115,12 @@ export function ciLineSeries(props: ForestPlotProps): CustomSeriesOption {
 // ECharts custom series requires at least one data point to trigger renderItem. We pass
 // [0, referenceCategory] so api.coord([0, referenceCategory]) gives the pixel x-position
 // for x=0. Any valid y-axis category works -- only the x=0 position matters.
-export function zeroLineSeries(yAxisCategories: string[]): CustomSeriesOption {
+export function zeroLineSeries(
+  yAxisCategories: string[],
+  colorResolver: ChartColorResolver,
+): CustomSeriesOption {
   const referenceCategory = yAxisCategories[0];
+  const zeroLineStyle = { ...ZERO_LINE_STYLE, stroke: colorResolver.resolve(ZERO_LINE_COLOR) };
   return {
     type: 'custom',
     clip: false,
@@ -116,7 +131,7 @@ export function zeroLineSeries(yAxisCategories: string[]): CustomSeriesOption {
       return {
         type: 'line',
         shape: { x1: zeroX, y1: gridBounds.y, x2: zeroX, y2: gridBounds.y + gridBounds.height },
-        style: ZERO_LINE_STYLE,
+        style: zeroLineStyle,
       };
     },
     data: [{ value: [0, referenceCategory] }],
@@ -242,6 +257,7 @@ export function buildSeries(
   xMin: number,
   xMax: number,
   xTickPositions: number[],
+  colorResolver: ChartColorResolver,
 ): SeriesOption[] {
   return [
     ...(props.xAxisGridLineStyle || props.yAxisGridLineStyle
@@ -256,8 +272,8 @@ export function buildSeries(
           ),
         ]
       : []),
-    ...((props.showZeroLine ?? true) ? [zeroLineSeries(yAxisCategories)] : []),
-    ciLineSeries(props),
+    ...((props.showZeroLine ?? true) ? [zeroLineSeries(yAxisCategories, colorResolver)] : []),
+    ciLineSeries(props, colorResolver),
     dotSeries(props),
   ];
 }

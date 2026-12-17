@@ -249,6 +249,7 @@ export function buildYAxis(
             type: 'solid' as const,
             width: rowHoverHighlightStyle.thickness,
             color: rowHoverHighlightStyle.backgroundColor,
+            opacity: rowHoverHighlightStyle.backgroundOpacity,
           },
         }
       : { show: false },

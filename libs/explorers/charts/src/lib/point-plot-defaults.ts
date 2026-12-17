@@ -10,7 +10,8 @@ export const TEXT_STYLE = {
 
 export const AXIS_STYLE = {
   tickLabelColor: '#000',
-  line: { width: 2, color: '#989898' },
+  // TODO: confirm this near-gray with design (EX-368)
+  line: { width: 2, color: 'var(--color-gray-700)' },
   // Distance from the axis line to the title text; also used as grid padding so the title isn't clipped.
   titleGap: 50,
   valueAxisSplitNumber: 10,
