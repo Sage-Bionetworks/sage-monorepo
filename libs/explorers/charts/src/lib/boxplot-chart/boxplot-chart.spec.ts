@@ -1,6 +1,13 @@
-import { DatasetComponentOption, EChartsOption, ScatterSeriesOption } from 'echarts';
+import {
+  BoxplotSeriesOption,
+  DatasetComponentOption,
+  EChartsOption,
+  ScatterSeriesOption,
+} from 'echarts';
 import {
   AUTO_Y_AXIS_MARGIN,
+  BOXPLOT_DEFAULT_MAX_BOX_WIDTH_PX,
+  BOXPLOT_MIN_BOX_WIDTH_PX,
   CAPPED_POINT_SPACING_PX,
   CAPPED_POINT_SYMBOL,
   CAPPED_POINT_SYMBOL_SIZE,
@@ -505,6 +512,27 @@ describe('BoxplotChart', () => {
       const plotAreaMargins: PlotAreaMargins = { top: 8 };
       makeChart({ title: 'Expression by genotype', plotAreaMargins });
       expect(getGrid().top).toBe(plotAreaMargins.top);
+    });
+  });
+
+  describe('maxBoxWidth', () => {
+    function getBoxWidthBounds() {
+      const series = getOption().series as BoxplotSeriesOption[];
+      return series.find((seriesOption) => seriesOption.type === 'boxplot')?.boxWidth;
+    }
+
+    it('lets boxes widen up to the default maximum when maxBoxWidth is undefined', () => {
+      makeChart();
+      expect(getBoxWidthBounds()).toEqual([
+        BOXPLOT_MIN_BOX_WIDTH_PX,
+        BOXPLOT_DEFAULT_MAX_BOX_WIDTH_PX,
+      ]);
+    });
+
+    it('caps the box width at maxBoxWidth, keeping the default minimum', () => {
+      const maxBoxWidth = 53;
+      makeChart({ summaries: staticBoxplotSummaries, maxBoxWidth });
+      expect(getBoxWidthBounds()).toEqual([BOXPLOT_MIN_BOX_WIDTH_PX, maxBoxWidth]);
     });
   });
 });

@@ -30,6 +30,12 @@ tmp
 # Prompt files with YAML front matter
 .github/prompts/*.md
 
+# Skills pinned in skills-lock.json
+.claude/skills/gh
+.claude/skills/grill-me
+.claude/skills/grilling
+.claude/skills/handoff
+
 # Docs
 docs/develop/maintenance/node.md
 docs/develop/maintenance/dev-container.md

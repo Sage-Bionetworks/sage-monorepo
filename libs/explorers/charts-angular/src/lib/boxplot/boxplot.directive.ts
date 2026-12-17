@@ -50,6 +50,7 @@ export class BoxplotDirective implements OnChanges, OnInit, OnDestroy {
   @Input() laneBackgroundColors: undefined | string[];
   @Input() showAxisTicks: undefined | boolean;
   @Input() boxplotBoxStyle: undefined | BoxplotBoxStyle;
+  @Input() maxBoxWidth: undefined | number;
   @Input() axisTickLabelStyle: undefined | AxisTickLabelStyle;
   @Input() axisLineStyle: undefined | AxisLineStyle;
   @Input() tooltipStyle: undefined | TooltipStyle;
@@ -101,6 +102,7 @@ export class BoxplotDirective implements OnChanges, OnInit, OnDestroy {
       laneBackgroundColors: this.laneBackgroundColors,
       showAxisTicks: this.showAxisTicks,
       boxplotBoxStyle: this.boxplotBoxStyle,
+      maxBoxWidth: this.maxBoxWidth,
       axisTickLabelStyle: this.axisTickLabelStyle,
       axisLineStyle: this.axisLineStyle,
       tooltipStyle: this.tooltipStyle,

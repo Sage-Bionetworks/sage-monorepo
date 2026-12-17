@@ -9,6 +9,8 @@ import { CallbackDataParams } from 'echarts/types/dist/shared';
 import { getBoxplotChartTheme } from '../chart-theme/boxplot-chart-theme';
 import {
   AUTO_Y_AXIS_MARGIN,
+  BOXPLOT_DEFAULT_MAX_BOX_WIDTH_PX,
+  BOXPLOT_MIN_BOX_WIDTH_PX,
   CAPPED_POINT_SPACING_PX,
   CAPPED_POINT_SYMBOL,
   CAPPED_POINT_SYMBOL_SIZE,
@@ -299,6 +301,7 @@ export class BoxplotChart {
       laneBackgroundColors,
       showAxisTicks,
       boxplotBoxStyle,
+      maxBoxWidth,
       axisTickLabelStyle,
       axisLineStyle,
       tooltipStyle,
@@ -408,7 +411,7 @@ export class BoxplotChart {
           ? { borderWidth: boxplotBoxStyle.borderWidth }
           : {}),
       },
-      boxWidth: [7, 115],
+      boxWidth: [BOXPLOT_MIN_BOX_WIDTH_PX, maxBoxWidth ?? BOXPLOT_DEFAULT_MAX_BOX_WIDTH_PX],
       silent: true,
       tooltip: {
         show: false,

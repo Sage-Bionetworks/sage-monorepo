@@ -45,13 +45,13 @@ test.describe('specific viewport block', () => {
 
     // Gene Comparison Overview tutorial modal
     const tutorialModal = page.getByText('Gene Comparison Overview');
-    await expect(tutorialModal).toBeVisible({ timeout: 10_000 });
+    await expect(tutorialModal).toBeVisible();
 
     // close the Gene Comparison Overview tutorial modal
     await closeGctHelpDialog(page);
 
     // Gene Comparison Overview tutorial modal
-    await expect(tutorialModal).toBeHidden({ timeout: 10_000 });
+    await expect(tutorialModal).toBeHidden();
 
     // sort by FP ascending
     const FPColumn = page.getByText('FP');

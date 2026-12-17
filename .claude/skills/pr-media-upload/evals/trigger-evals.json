@@ -1,0 +1,82 @@
+[
+  {
+    "query": "i just finished the gene search fix for EX-412, can you grab a screenshot of the results page at localhost:8000/genes and put it in the PR description",
+    "should_trigger": true
+  },
+  {
+    "query": "Record a short video of the filter panel opening and closing in the model-ad comparison tool and add it to my PR https://github.com/Sage-Bionetworks/sage-monorepo/pull/4351",
+    "should_trigger": true
+  },
+  {
+    "query": "The before and after screenshots are in tmp/pr-description/MG-901-media/ (1-before.png and 2-after.png). Upload them into the Preview table of PR #4352 please",
+    "should_trigger": true
+  },
+  {
+    "query": "can u attach the webm i recorded (tmp/pr-description/QTL-88-media/3-zoom.webm) to the pr so it plays inline instead of being a download link",
+    "should_trigger": true
+  },
+  {
+    "query": "A reviewer on #4349 asked to see the tooltip change. Capture a screenshot of the boxplot tooltip on the Agora gene details page for APOE and embed it in the PR body.",
+    "should_trigger": true
+  },
+  {
+    "query": "Open the draft PR for this branch and include screenshots of the new download menu in both its closed and open states",
+    "should_trigger": true
+  },
+  {
+    "query": "the video in my PR description is out of date after today's commit. re-record the row pinning interaction in the eQTL comparison tool and swap the new one in",
+    "should_trigger": true
+  },
+  {
+    "query": "Add a couple of images of the updated footer to the PR description, one at desktop width and one at a phone width",
+    "should_trigger": true
+  },
+  {
+    "query": "Make a screen recording that shows the cursor clicking through the new tutorial modal, and put it in the description of PR 4355 so reviewers can see the flow",
+    "should_trigger": true
+  },
+  {
+    "query": "gh pr edit keeps failing with 'attaching files requires write access to the repository' when I try to add my screenshots to the PR on Sage-Bionetworks/sage-monorepo. What should I do?",
+    "should_trigger": true
+  },
+  {
+    "query": "Write the PR description for my branch EX-412-gene-search-fix",
+    "should_trigger": false
+  },
+  {
+    "query": "Open a draft PR for this branch. It's the comparison tool column header alignment fix for MG-930",
+    "should_trigger": false
+  },
+  {
+    "query": "Add a screenshot of the broken legend on the model-ad boxplot to the Jira ticket MG-930 so the designers can see it",
+    "should_trigger": false
+  },
+  {
+    "query": "take a screenshot of localhost:4200/genes and look at it, I want to know why the table header is misaligned on my machine",
+    "should_trigger": false
+  },
+  {
+    "query": "The agora e2e test for the comparison tool keeps failing in CI. Can you look at the Playwright trace and the failure video in the run's artifacts and tell me what broke?",
+    "should_trigger": false
+  },
+  {
+    "query": "Update the Testing section of PR #4350 with the steps to verify the new download button. Don't change anything else in the description.",
+    "should_trigger": false
+  },
+  {
+    "query": "can you review PR #4347? it changes the boxplot colors and I want a second opinion before I approve",
+    "should_trigger": false
+  },
+  {
+    "query": "Add a screenshot of the new Model-AD home page to the docs site page under docs/explorers so new developers know what it looks like",
+    "should_trigger": false
+  },
+  {
+    "query": "Draft a reply to the reviewer comment on #4345 that asks whether the tooltip still works on mobile. Don't post it yet.",
+    "should_trigger": false
+  },
+  {
+    "query": "Our Playwright recordings don't show a mouse cursor. Upgrade @playwright/test to 1.66.0 in package.json and check what breaks in the e2e configs",
+    "should_trigger": false
+  }
+]
