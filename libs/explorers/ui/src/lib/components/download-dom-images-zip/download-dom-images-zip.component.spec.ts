@@ -1,11 +1,8 @@
 import { captureDomToBlob } from '@sagebionetworks/explorers/util';
-import { render, screen } from '@testing-library/angular';
+import { render } from '@testing-library/angular';
 import { saveAs } from 'file-saver';
 import JSZip from 'jszip';
-import {
-  DOWNLOAD_ALL_LABEL,
-  DownloadDomImagesZipComponent,
-} from './download-dom-images-zip.component';
+import { DownloadDomImagesZipComponent } from './download-dom-images-zip.component';
 import { MessageService } from 'primeng/api';
 import {
   FILE_TYPE_JPEG,
@@ -51,31 +48,6 @@ describe('DownloadDomImagesZipComponent', () => {
   it('should create', async () => {
     const { component } = await setup();
     expect(component.fixture.componentInstance).toBeTruthy();
-  });
-
-  it('should label its button Download All by default', async () => {
-    await setup();
-    expect(screen.getByRole('button', { name: DOWNLOAD_ALL_LABEL })).toBeEnabled();
-  });
-
-  it('should label its button with the given label', async () => {
-    const buttonLabel = 'Download Selected Variant';
-    await setup({ buttonLabel });
-    expect(screen.getByRole('button', { name: buttonLabel })).toBeInTheDocument();
-  });
-
-  it('should disable its button when disabled', async () => {
-    await setup({ disabled: true });
-    expect(screen.getByRole('button', { name: DOWNLOAD_ALL_LABEL })).toBeDisabled();
-  });
-
-  it('should render a full-width button in the given variant, without the download icon', async () => {
-    await setup({ buttonVariant: 'outlined', buttonFluid: true, showButtonIcon: false });
-
-    const button = screen.getByRole('button', { name: DOWNLOAD_ALL_LABEL });
-    expect(button).toHaveClass('p-button-outlined');
-    expect(button).toHaveClass('p-button-fluid');
-    expect(button.querySelector('fa-icon')).not.toBeInTheDocument();
   });
 
   it('should create a zip of CSV files when fileType is .csv', async () => {
@@ -217,24 +189,35 @@ describe('DownloadDomImagesZipComponent', () => {
     expect(fileSpy).toHaveBeenCalledWith('test-file-2' + FILE_TYPE_JPEG, expect.any(Blob));
   });
 
-  it('should save nothing when another row is selected while the plots are being captured', async () => {
-    const astrocytePlotsFilename = 'rs2120461_RERE_Astro';
-    const microgliaPlotsFilename = 'rs2120461_RERE_MicroPVM';
-    const capturedPlot = new Blob(['image'], { type: IMAGE_FILE_TYPE_MIME_TYPES[FILE_TYPE_PNG] });
-    let finishFirstCapture: (blob: Blob) => void = () => undefined;
-    (captureDomToBlob as jest.Mock)
-      .mockResolvedValue(capturedPlot)
-      .mockImplementationOnce(() => new Promise<Blob>((resolve) => (finishFirstCapture = resolve)));
-    jest.spyOn(JSZip.prototype, 'generateAsync').mockResolvedValue(new Blob(['zip']) as never);
-    const { component } = await setup({ filename: astrocytePlotsFilename });
+  describe('when the plots change while they are being captured', () => {
+    const fourMonthPlotsFilename = 'APOE4_4_months_Female_Male_Biomarkers';
+    const twelveMonthPlotsFilename = 'APOE4_12_months_Female_Male_Biomarkers';
+    const reloadedPlot = { offsetWidth: 100, offsetHeight: 100 } as HTMLElement;
 
-    const download = component.fixture.componentInstance.performDownload(FILE_TYPE_PNG);
-    component.fixture.componentRef.setInput('filename', microgliaPlotsFilename);
-    finishFirstCapture(capturedPlot);
+    it.each([
+      { change: 'another age is selected', inputName: 'filename', newValue: twelveMonthPlotsFilename },
+      {
+        change: 'the plots reload under the same name',
+        inputName: 'domFiles',
+        newValue: [{ target: reloadedPlot, filename: 'APOE4_Biomarkers_4_months_Female_Male' }],
+      },
+    ])('should save nothing when $change', async ({ inputName, newValue }) => {
+      const capturedPlot = new Blob(['image'], { type: IMAGE_FILE_TYPE_MIME_TYPES[FILE_TYPE_PNG] });
+      let finishFirstCapture: (blob: Blob) => void = () => undefined;
+      (captureDomToBlob as jest.Mock)
+        .mockResolvedValue(capturedPlot)
+        .mockImplementationOnce(() => new Promise<Blob>((resolve) => (finishFirstCapture = resolve)));
+      jest.spyOn(JSZip.prototype, 'generateAsync').mockResolvedValue(new Blob(['zip']) as never);
+      const { component } = await setup({ filename: fourMonthPlotsFilename });
 
-    await expect(download).rejects.toThrow(
-      `The plots changed while the download was being prepared: ${astrocytePlotsFilename}`,
-    );
-    expect(saveAs).not.toHaveBeenCalled();
+      const download = component.fixture.componentInstance.performDownload(FILE_TYPE_PNG);
+      component.fixture.componentRef.setInput(inputName, newValue);
+      finishFirstCapture(capturedPlot);
+
+      await expect(download).rejects.toThrow(
+        `The plots changed while the download was being prepared: ${fourMonthPlotsFilename}`,
+      );
+      expect(saveAs).not.toHaveBeenCalled();
+    });
   });
 });

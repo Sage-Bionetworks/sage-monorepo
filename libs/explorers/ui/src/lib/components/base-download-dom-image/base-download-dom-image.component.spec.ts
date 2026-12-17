@@ -75,13 +75,6 @@ describe('BaseDownloadDomImageComponent', () => {
     expect(element.querySelector('button fa-icon')).toBeInTheDocument();
   });
 
-  it('should hide the download icon when asked to', () => {
-    fixture.componentRef.setInput('showButtonIcon', false);
-    fixture.detectChanges();
-
-    expect(element.querySelector('button fa-icon')).not.toBeInTheDocument();
-  });
-
   it('should not perform a download when disabled', async () => {
     const performDownload = jest.fn().mockResolvedValue(undefined);
     fixture.componentRef.setInput('performDownload', performDownload);
@@ -143,8 +136,8 @@ describe('BaseDownloadDomImageComponent', () => {
   });
 
   describe('while a download is being prepared', () => {
-    const triggerLabel = 'Download Selected Variant';
-    const dialogButtonLabel = 'Download All';
+    const triggerLabel = 'Download Pins';
+    const dialogButtonLabel = 'Download';
     let finishDownload: () => void;
     let downloadStarted: Promise<void>;
 
@@ -237,6 +230,85 @@ describe('BaseDownloadDomImageComponent', () => {
 
       expect(alreadyBlocked).toHaveAttribute('inert');
       alreadyBlocked.remove();
+    });
+  });
+
+  describe('when it downloads right away', () => {
+    const buttonLabel = 'Download Selected Variant';
+    let finishDownload: () => void;
+    let downloadStarted: Promise<void>;
+    let performDownload: jest.Mock<Promise<void>, [string]>;
+
+    const actionButton = () => element.querySelector('button') as HTMLButtonElement;
+
+    beforeEach(() => {
+      let markStarted: () => void;
+      downloadStarted = new Promise((resolve) => (markStarted = resolve));
+      performDownload = jest.fn<Promise<void>, [string]>(
+        () =>
+          new Promise<void>((resolve) => {
+            finishDownload = resolve;
+            markStarted();
+          }),
+      );
+      fixture.componentRef.setInput('buttonLabel', buttonLabel);
+      fixture.componentRef.setInput('directDownloadFileType', FILE_TYPE_PNG);
+      fixture.componentRef.setInput('performDownload', performDownload);
+      fixture.detectChanges();
+    });
+
+    it('should download the file type without opening the dialog', async () => {
+      actionButton().click();
+      await downloadStarted;
+      fixture.detectChanges();
+
+      expect(performDownload).toHaveBeenCalledWith(FILE_TYPE_PNG);
+      expect(document.querySelector('.base-download-dom-image-panel')).toBeNull();
+
+      finishDownload();
+    });
+
+    it('should say the download is being prepared on the button until it finishes', async () => {
+      actionButton().click();
+      await downloadStarted;
+      fixture.detectChanges();
+
+      expect(actionButton()).toHaveTextContent(PREPARING_DOWNLOAD_LABEL);
+
+      finishDownload();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(actionButton()).toHaveTextContent(buttonLabel);
+    });
+
+    it('should block the page but the button, so the button keeps focus', async () => {
+      const pageContent = document.createElement('main');
+      document.body.appendChild(pageContent);
+      actionButton().focus();
+
+      actionButton().click();
+      await downloadStarted;
+
+      expect(pageContent).toHaveAttribute('inert');
+      expect(actionButton().closest('[inert]')).toBeNull();
+      expect(actionButton()).toHaveFocus();
+
+      finishDownload();
+      await fixture.whenStable();
+
+      expect(pageContent).not.toHaveAttribute('inert');
+      pageContent.remove();
+    });
+
+    it('should not start a second download while one is being prepared', async () => {
+      actionButton().click();
+      await downloadStarted;
+      actionButton().click();
+
+      expect(performDownload).toHaveBeenCalledTimes(1);
+
+      finishDownload();
     });
   });
 

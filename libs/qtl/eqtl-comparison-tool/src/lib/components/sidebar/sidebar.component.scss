@@ -46,20 +46,23 @@
   padding: 24px var(--panel-padding-x) var(--panel-padding-y);
 }
 
-// Spaced by gap rather than margins, since a margin on a plot would carry into its downloaded image.
-.sidebar-impact-plots {
-  display: flex;
-  flex-direction: column;
-  gap: 40px;
+.sidebar-impact-boxplot,
+.sidebar-impact-forest-plot {
   margin-top: 40px;
 }
 
-// Figma's secondary button pairs the small button's padding with 16px text
-.sidebar-impact-download-button {
+// With the tab panel's bottom padding, this leaves Figma's 24px between the forest plot and the button
+.sidebar-actions {
+  padding: 8px var(--panel-padding-x) var(--panel-padding-y);
+}
+
+// Figma's secondary button has 16px text, and its label and icon fill most of the button's width
+.sidebar-download-button {
   --p-button-sm-font-size: 16px;
+  --p-button-sm-padding-x: 12px;
+  --base-download-dom-image-action-button-icon-color: var(--color-gray-600);
 
   display: block;
-  margin-top: 24px;
 }
 
 .sidebar-no-data {

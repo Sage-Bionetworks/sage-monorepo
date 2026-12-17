@@ -1,20 +1,33 @@
 <p-button
+  #actionButton
   class="base-download-dom-image-action-button"
   [class.base-download-dom-image-action-button-fluid]="buttonFluid()"
+  [class.base-download-dom-image-action-button-icon-right]="buttonIconPosition() === 'right'"
   type="button"
   rounded="true"
   size="small"
-  (click)="op.toggle($event)"
+  (click)="onActionButtonClick($event)"
   [variant]="actionButtonVariant()"
   [fluid]="buttonFluid()"
   [disabled]="disabled()"
   [pTooltip]="buttonTooltip()"
   tooltipPosition="top"
 >
-  @if (showButtonIcon()) {
-    <fa-icon [icon]="downloadIcon"></fa-icon>
+  @if (isActionButtonPreparing()) {
+    <fa-icon
+      class="base-download-dom-image-action-button-icon base-download-dom-image-spinner"
+      [icon]="spinnerIcon"
+    ></fa-icon>
+  } @else {
+    <fa-icon class="base-download-dom-image-action-button-icon" [icon]="downloadIcon"></fa-icon>
   }
-  {{ buttonLabel() }}
+  @if (actionButtonLabel(); as label) {
+    <span
+      class="base-download-dom-image-action-button-label"
+      [attr.aria-live]="isDirectDownload() ? 'polite' : null"
+      >{{ label }}</span
+    >
+  }
 </p-button>
 <p-popover
   #op

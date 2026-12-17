@@ -6,6 +6,18 @@ $base-download-dom-image-panel-gap: 5px;
 
   &.base-download-dom-image-action-button-fluid {
     display: block;
+
+    .base-download-dom-image-action-button-label {
+      flex: 1;
+    }
+  }
+
+  .base-download-dom-image-action-button-icon {
+    color: var(--base-download-dom-image-action-button-icon-color, currentcolor);
+  }
+
+  &.base-download-dom-image-action-button-icon-right .base-download-dom-image-action-button-icon {
+    order: 1;
   }
 
   button.p-button-text {

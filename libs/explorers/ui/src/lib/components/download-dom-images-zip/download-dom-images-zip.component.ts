@@ -1,7 +1,6 @@
 import { Component, input } from '@angular/core';
 import { saveAs } from 'file-saver';
 import JSZip from 'jszip';
-import { Button } from 'primeng/button';
 import { BaseDownloadDomImageComponent } from '../base-download-dom-image/base-download-dom-image.component';
 import { captureDomToBlob, csvDataToString, CSV_MIME_TYPE } from '@sagebionetworks/explorers/util';
 import {
@@ -10,9 +9,7 @@ import {
   isImageFileType,
 } from '../base-download-dom-image/file-types';
 
-export const DOWNLOAD_ALL_LABEL = 'Download All';
-
-export type DomFile = {
+type DomFile = {
   filename: string;
   target: HTMLElement;
 };
@@ -41,13 +38,6 @@ export class DownloadDomImagesZipComponent {
   downloadImagePaddingPx = input<number>();
   hasCsvDownload = input<boolean>(false);
   hasImageDownload = input<boolean>(true);
-  buttonLabel = input(DOWNLOAD_ALL_LABEL);
-  buttonVariant = input<Button['variant']>();
-  buttonFluid = input(false);
-  showButtonIcon = input(true);
-  disabled = input(false);
-
-  protected readonly modalButtonLabel = DOWNLOAD_ALL_LABEL;
 
   performDownload = async (fileType: string): Promise<void> => {
     // the targets are live, so an input change mid-download would mix two sets of plots
@@ -67,8 +57,8 @@ export class DownloadDomImagesZipComponent {
       const mimeType = IMAGE_FILE_TYPE_MIME_TYPES[fileType];
       const paddingPx = this.downloadImagePaddingPx() ?? 0;
       for (const domFile of domFiles) {
-        const blob = await captureDomToBlob(domFile.target, mimeType, paddingPx);
-        if (this.filename() !== filename) {
+        const blob = await captureDomToBlob(domFile.target, mimeType, { paddingPx });
+        if (this.filename() !== filename || this.domFiles() !== domFiles) {
           throw new Error(`The plots changed while the download was being prepared: ${filename}`);
         }
         if (!blob) {

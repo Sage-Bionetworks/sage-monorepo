@@ -1,13 +1,6 @@
-import {
-  Component,
-  computed,
-  ElementRef,
-  inject,
-  signal,
-  viewChild,
-  viewChildren,
-} from '@angular/core';
+import { Component, computed, ElementRef, inject, signal, viewChildren } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { renderChartCanvas } from '@sagebionetworks/explorers/charts';
 import {
   HelperService,
   HttpErrorReportLevelEnum,
@@ -15,7 +8,8 @@ import {
   PlatformService,
   reportHttpError,
 } from '@sagebionetworks/explorers/services';
-import { DomFile, DownloadDomImagesZipComponent } from '@sagebionetworks/explorers/ui';
+import { DownloadDomImageComponent, FILE_TYPE_PNG } from '@sagebionetworks/explorers/ui';
+import { DomCaptureOptions } from '@sagebionetworks/explorers/util';
 import {
   Eqtl,
   EqtlPhenotype,
@@ -35,13 +29,11 @@ import {
   unknownCellSubclass,
 } from '@sagebionetworks/qtl/util';
 import { ImpactBoxplotComponent } from '../impact/boxplot/impact-boxplot.component';
-import { IMPACT_BOXPLOT_TITLE_PREFIX } from '../impact/boxplot/impact-boxplot.constants';
 import { ImpactDetails, ImpactDetailsComponent } from '../impact/details/impact-details.component';
 import {
   ColoredCellClassEffectSize,
   ImpactForestPlotComponent,
 } from '../impact/forest-plot/impact-forest-plot.component';
-import { IMPACT_FOREST_PLOT_TITLE } from '../impact/forest-plot/impact-forest-plot.constants';
 import { LegendComponent } from '../legend/legend.component';
 import { EqtlComparisonToolService } from '../../services/eqtl-comparison-tool.service';
 import {
@@ -67,8 +59,13 @@ const UNKNOWN_CELL_CLASS_ID_MESSAGE = 'Unknown cell class ID';
 const UNKNOWN_CELL_SUBCLASS_ID_MESSAGE = 'Unknown cell subclass ID';
 export const EQTL_PHENOTYPE_ERROR_MESSAGE = 'Error loading eQTL phenotype data';
 export const SIDEBAR_NO_DATA_MESSAGE = 'No data available';
-export const IMPACT_PLOTS_DOWNLOAD_BUTTON_LABEL = 'Download Selected Variant';
-const IMPACT_PLOT_DOWNLOAD_IMAGE_PADDING_PX = 20;
+export const SIDEBAR_DOWNLOAD_BUTTON_LABEL = 'Download Selected Variant';
+export const SIDEBAR_IMAGE_CAPTURE_OPTIONS: Readonly<DomCaptureOptions> = {
+  pixelRatio: 4,
+  transparentBackground: true,
+  embedFonts: true,
+  renderCanvas: renderChartCanvas,
+};
 
 interface SelectedEqtlView {
   variant: string;
@@ -77,7 +74,7 @@ interface SelectedEqtlView {
   cellClassBackgroundColor: string;
   cellSubclass: ResolvedCellSubclass;
   impactDetails: ImpactDetails;
-  impactPlotsFilename: string;
+  downloadFilename: string;
 }
 
 interface ImpactPlotData {
@@ -104,7 +101,7 @@ function toEqtlPhenotypeQuery(eqtl: Eqtl): EqtlPhenotypeQuery {
 @Component({
   selector: 'qtl-eqtl-comparison-tool-sidebar',
   imports: [
-    DownloadDomImagesZipComponent,
+    DownloadDomImageComponent,
     ImpactBoxplotComponent,
     ImpactDetailsComponent,
     ImpactForestPlotComponent,
@@ -123,8 +120,9 @@ export class SidebarComponent {
 
   protected readonly chicletListAriaLabel = SIDEBAR_CHICLET_LIST_ARIA_LABEL;
   protected readonly noDataMessage = SIDEBAR_NO_DATA_MESSAGE;
-  protected readonly impactPlotsDownloadButtonLabel = IMPACT_PLOTS_DOWNLOAD_BUTTON_LABEL;
-  protected readonly impactPlotDownloadImagePaddingPx = IMPACT_PLOT_DOWNLOAD_IMAGE_PADDING_PX;
+  protected readonly downloadButtonLabel = SIDEBAR_DOWNLOAD_BUTTON_LABEL;
+  protected readonly downloadFileType = FILE_TYPE_PNG;
+  protected readonly imageCaptureOptions = SIDEBAR_IMAGE_CAPTURE_OPTIONS;
 
   private readonly selectedEqtl = this.comparisonToolService.selectedRow;
 
@@ -151,23 +149,6 @@ export class SidebarComponent {
     return (
       !!plotData && (plotData.expressionSummaries.length > 0 || plotData.effectSizes.length > 0)
     );
-  });
-
-  private readonly impactBoxplot = viewChild('impactBoxplot', { read: ElementRef });
-  private readonly impactForestPlot = viewChild('impactForestPlot', { read: ElementRef });
-
-  protected readonly impactPlotDomFiles = computed<DomFile[]>(() => {
-    const eqtl = this.selectedEqtlView();
-    const boxplot = this.impactBoxplot();
-    const forestPlot = this.impactForestPlot();
-    if (!eqtl || !boxplot || !forestPlot) return [];
-    return [
-      { target: boxplot.nativeElement, title: IMPACT_BOXPLOT_TITLE_PREFIX },
-      { target: forestPlot.nativeElement, title: IMPACT_FOREST_PLOT_TITLE },
-    ].map(({ target, title }) => ({
-      target,
-      filename: this.helperService.cleanFilename(`${eqtl.impactPlotsFilename}_${title}`),
-    }));
   });
 
   protected readonly tabs = SIDEBAR_TABS;
@@ -219,7 +200,7 @@ export class SidebarComponent {
         geneLocation: formatGenomicLocation(eqtl.gene_location),
         cellClass: cellClass.name,
       },
-      impactPlotsFilename: this.helperService.cleanFilename(
+      downloadFilename: this.helperService.cleanFilename(
         `${eqtl.variant}_${eqtl.gene_symbol}_${eqtl.cell_subclass_short}`,
       ),
     };

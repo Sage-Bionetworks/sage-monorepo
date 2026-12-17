@@ -57,7 +57,7 @@ describe('captureDomToBlob', () => {
     mockCanvas();
     const paddingPx = 16;
 
-    await captureDomToBlob(target, PNG_MIME_TYPE, paddingPx);
+    await captureDomToBlob(target, PNG_MIME_TYPE, { paddingPx });
 
     expect(toCanvas).toHaveBeenCalledWith(
       target,
@@ -67,6 +67,123 @@ describe('captureDomToBlob', () => {
         style: { padding: `${paddingPx}px` },
       }),
     );
+  });
+
+  it('should draw the image at the given pixel ratio', async () => {
+    mockCanvas();
+    const pixelRatio = 4;
+
+    await captureDomToBlob(target, PNG_MIME_TYPE, { pixelRatio });
+
+    expect(toCanvas).toHaveBeenCalledWith(target, expect.objectContaining({ pixelRatio }));
+  });
+
+  it('should leave a PNG background transparent when asked', async () => {
+    mockCanvas();
+
+    await captureDomToBlob(target, PNG_MIME_TYPE, { transparentBackground: true });
+
+    expect(toCanvas).toHaveBeenCalledWith(
+      target,
+      expect.objectContaining({ backgroundColor: undefined }),
+    );
+  });
+
+  it('should keep a JPEG background opaque even when asked for transparency', async () => {
+    mockCanvas();
+
+    await captureDomToBlob(target, JPEG_MIME_TYPE, { transparentBackground: true });
+
+    expect(toCanvas).toHaveBeenCalledWith(
+      target,
+      expect.objectContaining({ backgroundColor: DOM_CAPTURE_BACKGROUND_COLOR }),
+    );
+  });
+
+  it.each([
+    { embedFonts: undefined, skipFonts: true },
+    { embedFonts: true, skipFonts: false },
+  ])(
+    'should skip web fonts unless asked to embed them ($embedFonts)',
+    async ({ embedFonts, skipFonts }) => {
+      mockCanvas();
+
+      await captureDomToBlob(target, PNG_MIME_TYPE, { embedFonts });
+
+      expect(toCanvas).toHaveBeenCalledWith(target, expect.objectContaining({ skipFonts }));
+    },
+  );
+
+  describe('canvas rendering', () => {
+    const pixelRatio = 4;
+    const sharpChartDataUrl = 'data:image/png;base64,c2hhcnAtY2hhcnQ=';
+
+    function renderTargetWithCanvas() {
+      const plot = document.createElement('figure');
+      const chartCanvas = document.createElement('canvas');
+      plot.appendChild(chartCanvas);
+      const sharpCanvas = { toDataURL: () => sharpChartDataUrl } as HTMLCanvasElement;
+      return { plot, chartCanvas, sharpCanvas };
+    }
+
+    it('should copy each canvas as drawn by renderCanvas while the capture runs', async () => {
+      const { plot, chartCanvas, sharpCanvas } = renderTargetWithCanvas();
+      const renderCanvas = jest.fn(() => sharpCanvas);
+      let copiedDataUrl = '';
+      (toCanvas as jest.Mock).mockImplementation(async () => {
+        copiedDataUrl = chartCanvas.toDataURL();
+        return { toBlob: (callback: BlobCallback) => callback(new Blob(['image'])) };
+      });
+
+      await captureDomToBlob(plot, PNG_MIME_TYPE, { pixelRatio, renderCanvas });
+
+      expect(renderCanvas).toHaveBeenCalledWith(chartCanvas, pixelRatio);
+      expect(copiedDataUrl).toBe(sharpChartDataUrl);
+    });
+
+    it('should restore each canvas after the capture', async () => {
+      const { plot, chartCanvas, sharpCanvas } = renderTargetWithCanvas();
+      mockCanvas();
+
+      await captureDomToBlob(plot, PNG_MIME_TYPE, { pixelRatio, renderCanvas: () => sharpCanvas });
+
+      expect(Object.hasOwn(chartCanvas, 'toDataURL')).toBe(false);
+    });
+
+    it('should fail the capture and leave the page as it was when renderCanvas throws', async () => {
+      const { plot, chartCanvas, sharpCanvas } = renderTargetWithCanvas();
+      const otherChartCanvas = document.createElement('canvas');
+      plot.appendChild(otherChartCanvas);
+      const renderFailure = new Error('chart was disposed');
+      const renderCanvas = jest
+        .fn()
+        .mockReturnValueOnce(sharpCanvas)
+        .mockImplementationOnce(() => {
+          throw renderFailure;
+        });
+      const pageGetComputedStyle = window.getComputedStyle;
+
+      await expect(
+        captureDomToBlob(plot, PNG_MIME_TYPE, { pixelRatio, renderCanvas }),
+      ).rejects.toBe(renderFailure);
+
+      expect(Object.hasOwn(chartCanvas, 'toDataURL')).toBe(false);
+      expect(window.getComputedStyle).toBe(pageGetComputedStyle);
+      expect(toCanvas).not.toHaveBeenCalled();
+    });
+
+    it('should copy a canvas as it is when renderCanvas returns nothing', async () => {
+      const { plot, chartCanvas } = renderTargetWithCanvas();
+      let hadOwnToDataUrl = true;
+      (toCanvas as jest.Mock).mockImplementation(async () => {
+        hadOwnToDataUrl = Object.hasOwn(chartCanvas, 'toDataURL');
+        return { toBlob: (callback: BlobCallback) => callback(new Blob(['image'])) };
+      });
+
+      await captureDomToBlob(plot, PNG_MIME_TYPE, { pixelRatio, renderCanvas: () => undefined });
+
+      expect(hadOwnToDataUrl).toBe(false);
+    });
   });
 
   describe('capture filter', () => {

@@ -68,12 +68,24 @@ describe('DownloadDomImageComponent', () => {
 
       await instance.performDownload(fileType);
 
-      expect(captureDomToBlob).toHaveBeenCalledWith(
-        instance.target(),
-        mimeType,
-        downloadImagePaddingPx,
-      );
+      expect(captureDomToBlob).toHaveBeenCalledWith(instance.target(), mimeType, {
+        paddingPx: downloadImagePaddingPx,
+      });
       expect(saveAs).toHaveBeenCalledWith(blob, 'test-file' + fileType);
     },
   );
+
+  it('should capture with the given image capture options', async () => {
+    (captureDomToBlob as jest.Mock).mockResolvedValue(new Blob(['image']));
+    const imageCaptureOptions = { pixelRatio: 4, transparentBackground: true };
+    const { instance } = await setup({ imageCaptureOptions });
+
+    await instance.performDownload(FILE_TYPE_PNG);
+
+    expect(captureDomToBlob).toHaveBeenCalledWith(
+      instance.target(),
+      IMAGE_FILE_TYPE_MIME_TYPES[FILE_TYPE_PNG],
+      { ...imageCaptureOptions, paddingPx: 0 },
+    );
+  });
 });

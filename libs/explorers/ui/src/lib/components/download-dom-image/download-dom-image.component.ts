@@ -1,8 +1,14 @@
 import { Component, input } from '@angular/core';
 import { DownloadNote } from '@sagebionetworks/explorers/models';
 import { saveAs } from 'file-saver';
+import { Button } from 'primeng/button';
 import { BaseDownloadDomImageComponent } from '../base-download-dom-image/base-download-dom-image.component';
-import { captureDomToBlob, csvDataToBlob, CSV_MIME_TYPE } from '@sagebionetworks/explorers/util';
+import {
+  captureDomToBlob,
+  csvDataToBlob,
+  CSV_MIME_TYPE,
+  DomCaptureOptions,
+} from '@sagebionetworks/explorers/util';
 import {
   FILE_TYPE_CSV,
   IMAGE_FILE_TYPE_MIME_TYPES,
@@ -27,7 +33,13 @@ export class DownloadDomImageComponent {
   hasImageDownload = input<boolean>(true);
   data = input<string[][]>([]);
   downloadImagePaddingPx = input<number>();
+  imageCaptureOptions = input<Omit<DomCaptureOptions, 'paddingPx'>>({});
   disabled = input<boolean>(false);
+  buttonVariant = input<Button['variant']>();
+  buttonFluid = input(false);
+  buttonIconPosition = input<'left' | 'right'>('left');
+  /** When set, the button downloads this file type right away instead of opening the dialog. */
+  directDownloadFileType = input<string>();
 
   performDownload = async (fileType: string): Promise<void> => {
     if (isImageFileType(fileType)) {
@@ -40,13 +52,16 @@ export class DownloadDomImageComponent {
 
   downloadImage = async (fileType: ImageFileType): Promise<void> => {
     const target = this.target();
-    const paddingPx = this.downloadImagePaddingPx() ?? 0;
-    const blob = await captureDomToBlob(target, IMAGE_FILE_TYPE_MIME_TYPES[fileType], paddingPx);
+    const filename = this.filename();
+    const blob = await captureDomToBlob(target, IMAGE_FILE_TYPE_MIME_TYPES[fileType], {
+      ...this.imageCaptureOptions(),
+      paddingPx: this.downloadImagePaddingPx() ?? 0,
+    });
     if (!blob) {
       // throwing keeps the popover open and surfaces the base component's error message
-      throw new Error(`Failed to capture the plot image for download: ${this.filename()}`);
+      throw new Error(`Failed to capture the plot image for download: ${filename}`);
     }
-    saveAs(blob, this.filename() + fileType);
+    saveAs(blob, filename + fileType);
   };
 
   downloadCsvData = async (fileType: string): Promise<void> => {
