@@ -1,2 +1,2 @@
-// Import from this file only in Jest setup files; it registers beforeEach/afterEach hooks.
+// Call the mock functions only from Jest setup files; specs may import the MOCK_* values.
 export * from './lib/jsdom/jsdom-mocks';
