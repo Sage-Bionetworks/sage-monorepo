@@ -2984,6 +2984,44 @@ describe('ComparisonToolService', () => {
             expect(service.selectedRow()).toEqual(row('row-30'));
           }));
 
+          it('should not look the row up again once its pinned row loads and it is unpinned', fakeAsync(() => {
+            const lookup = hangingLookup();
+            injectService();
+            enableRowSelection();
+            connectService(mockComparisonToolDataConfig, {
+              initialParams: { selectedRowId: 'row-30' },
+              selectedRowFetch: lookup.fetch,
+              pinAllFetch: () => of({ rows: rows('row-1', 'row-30'), totalElements: 2 }),
+            });
+            flushInitialUrlSync();
+            showResults(['row-1', 'row-2']);
+            service.pinAll();
+            tick();
+            service.fetchPinned(of({ data: rows('row-1', 'row-30'), totalCount: 2 }));
+            tick();
+
+            service.unpinItem('row-30');
+            tick();
+
+            expect(lookup.fetch).toHaveBeenCalledTimes(1);
+            expect(service.selectedRowIdForUnpinnedFetch()).toBe('row-30');
+          }));
+
+          it('should not report a pinned row missing when the pinned fetch fails', fakeAsync(() => {
+            const loggerErrorSpy = jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+            connectWithFetch({ pinnedItems: ['row-2'], selectedRowId: 'row-2' }, jest.fn());
+            tick();
+
+            service.fetchPinned(failedRequest());
+            showResults(['row-1', 'row-3']);
+
+            expect(service.pinnedFetchFailed()).toBe(true);
+            expect(loggerErrorSpy).not.toHaveBeenCalledWith(
+              SELECTED_ROW_NOT_FOUND_MESSAGE,
+              expect.anything(),
+            );
+          }));
+
           it('should keep the row selected and warn when the fetch fails', fakeAsync(() => {
             const loggerWarnSpy = jest.spyOn(SourceLogger.prototype, 'warn').mockImplementation();
             connectWithFetch({ selectedRowId: 'row-30' }, failedRequest);

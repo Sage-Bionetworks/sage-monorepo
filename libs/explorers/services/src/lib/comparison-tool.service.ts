@@ -667,7 +667,7 @@ export class ComparisonToolService<T> {
       const id = this.pendingSelectedRowIdSignal();
       const query = this.query();
       // A row pinned while it's looked up, such as by Pin All, comes with the pinned fetch instead.
-      // It stays pending, so it isn't reported missing before its pinned row lands.
+      // It stays pending until its pinned row lands, so it isn't reported missing before then.
       const lookupId = id !== null && !this.isPinned(id) ? id : null;
       this.selectedRowLookup$.next({ id: lookupId, query });
     });
@@ -684,6 +684,8 @@ export class ComparisonToolService<T> {
       if (selectedRowId === null || this.selectedRowSignal()) return;
       if (selectedRowId === this.pendingSelectedRowIdSignal()) return;
       if (selectedRowId === this.failedLookupRowId) return;
+      // A pinned row isn't missing when the pinned fetch failed; the pinned fetch's error says so.
+      if (this.pinnedFetchFailed() && this.isPinned(selectedRowId)) return;
       // A row a URL names, pinned or not, arrives with the table's first fetches.
       if (!this.hasCompletedUnpinnedFetch() || this.isLoadingTableData()) return;
       if (selectedRowId === this.lastReportedMissingRowId) return;
@@ -1379,6 +1381,7 @@ export class ComparisonToolService<T> {
       ? this.keepRowsOfFirstParents(pinnedData, parentIdDataKey)
       : pinnedData.slice(0, pinLimit);
     this.setPinnedData(cappedData, identity);
+    this.clearPendingSelectedRowOnceLoaded(cappedData);
     const isTrimmed = cappedData.length < pinnedData.length;
     if (isTrimmed) {
       this.showPinLimitWarning(cappedData.length);
@@ -1396,6 +1399,18 @@ export class ComparisonToolService<T> {
       // Right away, so the not-found check never runs before the lookup starts.
       this.lookUpMissingSelectedRow();
     }
+  }
+
+  // A row pinned while it was looked up, such as by Pin All, has loaded, so it's no longer pending.
+  // Read untracked, since an empty pinned fetch lands inside the effect of the component that sent it.
+  private clearPendingSelectedRowOnceLoaded(pinnedRows: T[]): void {
+    untracked(() => {
+      const pendingId = this.pendingSelectedRowIdSignal();
+      if (pendingId === null || !this.isPinned(pendingId)) return;
+      if (this.extractRowIds(pinnedRows).includes(pendingId)) {
+        this.pendingSelectedRowIdSignal.set(null);
+      }
+    });
   }
 
   // Whether any cached pin has no row among `rows`. Compared as a set, since the rows come back in
