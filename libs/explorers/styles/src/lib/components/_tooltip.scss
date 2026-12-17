@@ -17,8 +17,9 @@
   }
 }
 
-// Notch under chart tooltips pinned above their element. The class and color property names
-// must match TOOLTIP_NOTCH_CLASS and TOOLTIP_NOTCH_COLOR_PROPERTY in explorers/charts.
+// Notch under chart tooltips pinned above their element. The class and property names must match
+// TOOLTIP_NOTCH_CLASS, TOOLTIP_NOTCH_COLOR_PROPERTY and TOOLTIP_NOTCH_OFFSET_PROPERTY in
+// explorers/charts. A tooltip that doesn't set the color has no visible notch.
 $chart-tooltip-notch-width: 11px;
 $chart-tooltip-notch-height: 5px;
 
@@ -26,11 +27,11 @@ $chart-tooltip-notch-height: 5px;
   content: '';
   position: absolute;
   top: 100%;
-  left: 50%;
+  left: var(--explorers-chart-tooltip-notch-offset, 50%);
   transform: translateX(-50%);
   width: $chart-tooltip-notch-width;
   height: $chart-tooltip-notch-height;
-  background-color: var(--explorers-chart-tooltip-notch-color);
+  background-color: var(--explorers-chart-tooltip-notch-color, transparent);
 
   // A border triangle would snap its half-width to whole pixels; clip-path keeps the exact size.
   clip-path: polygon(0 0, 100% 0, 50% 100%);
