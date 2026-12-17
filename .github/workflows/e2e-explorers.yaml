@@ -24,7 +24,7 @@ jobs:
   run-explorer-e2e:
     # In the Sage repo, run on pushes to main and on every non-draft PR, whatever its base branch
     # (under pull_request_target, github.ref_name is the default branch, main). In user-owned
-    # forks, run on every push.
+    # forks, run on pushes to main and on the fork owner's pushes.
     if: ${{ (github.ref_name == 'main' || github.actor == github.repository_owner) && !github.event.pull_request.draft }}
     strategy:
       matrix:

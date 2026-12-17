@@ -81,9 +81,10 @@ jobs:
           # started the run both have write access (see the authorize job).
           allow-unsafe-pr-checkout: true
           # Under pull_request_target, github.ref is the default branch (main). Same-repo PRs check
-          # out main, so their e2e run tests main, not the PR's code. Fork PRs check out the PR's
-          # head commit, which is not merged with main, so the run does not include newer commits
-          # on main.
+          # out main, so nx affected finds no changes and their e2e tests are skipped. Fork PRs
+          # check out the PR's head commit, which is not merged with main, so the run does not
+          # include newer commits on main.
+          # TODO(EX-370): run same-repo PRs' e2e tests against their own code.
           ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name != github.repository && github.event.pull_request.head.sha || github.ref }}
 
       - name:
