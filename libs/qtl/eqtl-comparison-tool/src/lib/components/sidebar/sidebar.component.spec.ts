@@ -208,7 +208,7 @@ describe('SidebarComponent', () => {
     expect(getPlotLoadingStatusNames()).toEqual([]);
   });
 
-  it('shows the effect sizes by cell class plot in the Impact tab', async () => {
+  it('shows the effect size by cell class plot in the Impact tab', async () => {
     await setup();
     expect(queryImpactPlots().forestPlot).toBeVisible();
   });

@@ -53,7 +53,6 @@ function toCategoryLabel(effectSize: CellClassEffectSize): string {
   styleUrls: ['./impact-forest-plot.component.scss'],
 })
 export class ImpactForestPlotComponent {
-  selectedCellClassId = input.required<string>();
   // TODO: confirm whether cell class or cell subclass effect sizes drive this plot (EX-283)
   effectSizes = input.required<ColoredCellClassEffectSize[]>();
   isLoading = input(false);
@@ -113,13 +112,6 @@ export class ImpactForestPlotComponent {
 
   // With no data the chart draws its no-data state, which has no x-axis to title.
   protected readonly hasData = computed(() => this.items().length > 0);
-
-  readonly selectedCategory = computed(() => {
-    const selected = this.effectSizes().find(
-      (effectSize) => effectSize.cell_type_id === this.selectedCellClassId(),
-    );
-    return selected && toCategoryLabel(selected);
-  });
 
   readonly xAxis = computed(() =>
     computeEffectSizeXAxis(this.items(), IMPACT_FOREST_PLOT_TARGET_TICK_INTERVALS),

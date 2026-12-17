@@ -12,7 +12,11 @@ import userEvent from '@testing-library/user-event';
 import { of } from 'rxjs';
 import { impactPlotInfoLabel, impactPlotLoadingLabel } from '../impact-plot-labels';
 import { ImpactBoxplotComponent } from './impact-boxplot.component';
-import { IMPACT_BOXPLOT_WIKI_PARAMS, impactBoxplotTitle } from './impact-boxplot.constants';
+import {
+  IMPACT_BOXPLOT_MAX_BOX_WIDTH_PX,
+  IMPACT_BOXPLOT_WIKI_PARAMS,
+  impactBoxplotTitle,
+} from './impact-boxplot.constants';
 
 const astrocyteSubclass = resolveCellSubclass('astro');
 const adaptiveImmuneSubclass = resolveCellSubclass('adaptiveimmune');
@@ -75,6 +79,11 @@ describe('ImpactBoxplotComponent', () => {
   it('fills the boxes with the color of the subclass’s cell class', async () => {
     const { boxplot } = await setup(adaptiveImmuneSubclass);
     expect(boxplot.boxplotBoxStyle?.fillColor).toBe(adaptiveImmuneSubclass.cellClass.color);
+  });
+
+  it('caps each box at the width Figma draws it', async () => {
+    const { boxplot } = await setup();
+    expect(boxplot.maxBoxWidth).toBe(IMPACT_BOXPLOT_MAX_BOX_WIDTH_PX);
   });
 
   it('shows a named loading status in place of the chart while loading, keeping the caption', async () => {

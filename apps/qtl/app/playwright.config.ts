@@ -16,6 +16,9 @@ export default defineConfig({
   ...nxE2EPreset(__filename, { testDir: './e2e' }),
   // timeout for every test
   timeout: 3 * 60 * 1000,
+  // timeout for every expect. The API caches its responses, and its first response to a query can
+  // take longer on CI than Playwright's 5-second default
+  expect: { timeout: 15 * 1000 },
   /* Run tests in files in parallel */
   fullyParallel: true,
   /* Fail the build on CI if you accidentally left test.only in the source code. */

@@ -17,6 +17,7 @@ import { ResolvedCellSubclass } from '@sagebionetworks/qtl/util';
 import {
   IMPACT_BOXPLOT_CHART_HEIGHT_PX,
   IMPACT_BOXPLOT_COLORS,
+  IMPACT_BOXPLOT_MAX_BOX_WIDTH_PX,
   IMPACT_BOXPLOT_PLOT_AREA_MARGINS,
   IMPACT_BOXPLOT_TITLE_PREFIX,
   IMPACT_BOXPLOT_WIKI_PARAMS,
@@ -40,6 +41,7 @@ export class ImpactBoxplotComponent {
   protected readonly wikiParams = IMPACT_BOXPLOT_WIKI_PARAMS;
   protected readonly chartHeight = IMPACT_BOXPLOT_CHART_HEIGHT_PX;
   protected readonly plotAreaMargins = IMPACT_BOXPLOT_PLOT_AREA_MARGINS;
+  protected readonly maxBoxWidth = IMPACT_BOXPLOT_MAX_BOX_WIDTH_PX;
   protected readonly laneBackgroundColors = [...IMPACT_BOXPLOT_COLORS.laneBackgrounds];
   protected readonly axisTickLabelStyle: AxisTickLabelStyle = {
     fontSize: '12px',

@@ -6,7 +6,7 @@ import {
 import { SynapseWikiParams } from '@sagebionetworks/explorers/models';
 import { DEFAULT_SYNAPSE_WIKI_OWNER_ID } from '@sagebionetworks/qtl/config';
 
-export const IMPACT_FOREST_PLOT_TITLE = 'Effect Sizes by Cell Class';
+export const IMPACT_FOREST_PLOT_TITLE = 'Effect Size by Cell Class';
 
 export const IMPACT_FOREST_PLOT_WIKI_PARAMS: SynapseWikiParams = {
   ownerId: DEFAULT_SYNAPSE_WIKI_OWNER_ID,
