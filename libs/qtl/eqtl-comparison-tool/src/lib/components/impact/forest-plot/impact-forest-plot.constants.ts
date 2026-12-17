@@ -4,7 +4,7 @@ import {
   TooltipStyle,
 } from '@sagebionetworks/explorers/charts';
 
-export const IMPACT_FOREST_PLOT_TITLE = 'Effect Sizes by Cell Class';
+export const IMPACT_FOREST_PLOT_TITLE = 'Effect Size by Cell Class';
 
 export const IMPACT_FOREST_PLOT_X_AXIS_TITLE = 'Effect Size (Beta)';
 
