@@ -32,7 +32,12 @@ test.describe('specific viewport block', () => {
     await expect(page.locator('table')).toBeVisible();
 
     // sort forward on nominated target
-    await page.getByRole('cell', { name: 'Nominated Target' }).click();
+    // The gene table nests PrimeNG's sortable header inside the <th>, so two column headers
+    // share this name; the sortable one carries aria-sort.
+    await page
+      .getByRole('columnheader', { name: 'Nominated Target' })
+      .and(page.locator('[aria-sort]'))
+      .click();
 
     const cell = page.getByRole('row').nth(1).getByRole('cell').nth(1);
     await expect(cell).not.toHaveText('');

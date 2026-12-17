@@ -1,11 +1,18 @@
+import { ECharts } from 'echarts';
 import { DARK_TOOLTIP } from '../constants';
 import {
   buildTooltip,
+  getViewportBoundsInChart,
+  HorizontalBounds,
   PIN_ABOVE_GAP_PX,
   pinAbovePosition,
+  placeAboveWithinBounds,
   TOOLTIP_NOTCH_CLASS,
   TOOLTIP_NOTCH_COLOR_PROPERTY,
+  TOOLTIP_VIEWPORT_MARGIN_PX,
 } from './tooltip-utils';
+
+const tooltipContentSize: [number, number] = [120, 48];
 
 describe('buildTooltip', () => {
   it('returns the base tooltip when no style is given', () => {
@@ -65,6 +72,111 @@ describe('buildTooltip', () => {
 
     it('centers the tooltip above the pointer when there is no element', () => {
       expect(position(null)).toEqual([30 - 50, 80 - 50 - PIN_ABOVE_GAP_PX]);
+    });
+  });
+
+  describe('placeAboveWithinBounds', () => {
+    const bounds: HorizontalBounds = { left: -32, right: 292 };
+    const top = (anchorY: number) => anchorY - tooltipContentSize[1] - PIN_ABOVE_GAP_PX;
+
+    it('centers the tooltip above the anchor, with the notch in the middle', () => {
+      const anchor = { x: 130, y: 100 };
+      expect(placeAboveWithinBounds(anchor, tooltipContentSize, bounds)).toEqual({
+        left: anchor.x - tooltipContentSize[0] / 2,
+        top: top(anchor.y),
+        notchOffset: tooltipContentSize[0] / 2,
+      });
+    });
+
+    it('centers the tooltip past the left edge of the chart when it stays within the bounds', () => {
+      const anchor = { x: 30, y: 100 };
+      expect(placeAboveWithinBounds(anchor, tooltipContentSize, bounds)).toMatchObject({
+        left: anchor.x - tooltipContentSize[0] / 2,
+        notchOffset: tooltipContentSize[0] / 2,
+      });
+    });
+
+    it('shifts the tooltip right to the left bound, keeping the notch on the anchor', () => {
+      const anchor = { x: 10, y: 100 };
+      expect(placeAboveWithinBounds(anchor, tooltipContentSize, bounds)).toEqual({
+        left: bounds.left,
+        top: top(anchor.y),
+        notchOffset: anchor.x - bounds.left,
+      });
+    });
+
+    it('shifts the tooltip left to the right bound, keeping the notch on the anchor', () => {
+      const anchor = { x: 260, y: 100 };
+      const left = bounds.right - tooltipContentSize[0];
+      expect(placeAboveWithinBounds(anchor, tooltipContentSize, bounds)).toEqual({
+        left,
+        top: top(anchor.y),
+        notchOffset: anchor.x - left,
+      });
+    });
+
+    it('starts a tooltip wider than the bounds at the left bound', () => {
+      const anchor = { x: 30, y: 100 };
+      const narrowBounds: HorizontalBounds = { left: 0, right: tooltipContentSize[0] - 20 };
+      expect(placeAboveWithinBounds(anchor, tooltipContentSize, narrowBounds)).toMatchObject({
+        left: narrowBounds.left,
+        notchOffset: anchor.x,
+      });
+    });
+  });
+
+  describe('getViewportBoundsInChart', () => {
+    const viewportWidth = 1280;
+    const chartLeft = 1000;
+    const chartWidth = 260;
+    const chartHeight = 230;
+    const chartRect = new DOMRect(chartLeft, 0, chartWidth, chartHeight);
+
+    beforeEach(() => {
+      jest.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(viewportWidth);
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    function buildChart(viewportRootRect: DOMRect): ECharts {
+      const chartElement = document.createElement('div');
+      const viewportRoot = document.createElement('div');
+      chartElement.append(viewportRoot);
+      jest.spyOn(chartElement, 'getBoundingClientRect').mockReturnValue(chartRect);
+      jest.spyOn(viewportRoot, 'getBoundingClientRect').mockReturnValue(viewportRootRect);
+      return {
+        getDom: () => chartElement,
+        getZr: () => ({ painter: { getViewportRoot: () => viewportRoot } }),
+      } as unknown as ECharts;
+    }
+
+    it("measures the window's edges, less the margin, from the chart's left edge", () => {
+      expect(getViewportBoundsInChart(buildChart(chartRect))).toEqual({
+        left: TOOLTIP_VIEWPORT_MARGIN_PX - chartLeft,
+        right: viewportWidth - TOOLTIP_VIEWPORT_MARGIN_PX - chartLeft,
+      });
+    });
+
+    it("keeps the tooltip inside the window's margin when the chart element has padding", () => {
+      const chartHorizontalPadding = 16;
+      const viewportRootRect = new DOMRect(
+        chartLeft + chartHorizontalPadding,
+        0,
+        chartWidth - 2 * chartHorizontalPadding,
+        chartHeight,
+      );
+      const anchorAtChartRightEdge = { x: viewportRootRect.width, y: chartHeight / 2 };
+
+      const { left } = placeAboveWithinBounds(
+        anchorAtChartRightEdge,
+        tooltipContentSize,
+        getViewportBoundsInChart(buildChart(viewportRootRect)),
+      );
+
+      const tooltipRightInWindow = viewportRootRect.left + left + tooltipContentSize[0];
+      expect(tooltipRightInWindow).toBe(viewportWidth - TOOLTIP_VIEWPORT_MARGIN_PX);
     });
   });
 

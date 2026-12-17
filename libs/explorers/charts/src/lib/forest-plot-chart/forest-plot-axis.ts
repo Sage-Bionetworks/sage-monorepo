@@ -1,7 +1,7 @@
 import { EChartsOption } from 'echarts';
-import { CallbackDataParams } from 'echarts/types/dist/shared';
 import { AxisTickLabelStyle, ForestPlotProps } from '../models';
 import { AXIS_STYLE, TEXT_STYLE } from '../point-plot-defaults';
+import { TooltipOption } from '../types';
 import { getChartFontFamily } from '../utils/chart-font';
 
 const X_AXIS_LABEL_TEXT_STYLE = { color: AXIS_STYLE.tickLabelColor, fontSize: 14 };
@@ -12,19 +12,49 @@ function toCssFontSize(fontSize: string | number): string {
   return typeof fontSize === 'number' ? `${fontSize}px` : fontSize;
 }
 
+function measureLabelWidths(
+  labels: string[],
+  fontWeight: string | number,
+  yAxisTickLabelStyle: AxisTickLabelStyle | undefined,
+): number[] | undefined {
+  const context = document.createElement('canvas').getContext('2d');
+  if (!context) return undefined;
+  const fontSize = toCssFontSize(yAxisTickLabelStyle?.fontSize ?? Y_AXIS_LABEL_TEXT_STYLE.fontSize);
+  context.font = `${fontWeight} ${fontSize} ${getChartFontFamily()}`;
+  return labels.map((label) => context.measureText(label).width);
+}
+
 // ECharts sizes the plot around its widest y-axis label (containLabel), measuring bold labels in
-// bold. Giving every label the widest bold width keeps the plot from shifting when a label turns
-// bold on hover. Returns undefined where text can't be measured.
+// bold. Giving every label the widest bold width keeps the plot from shifting when the selected
+// label changes. Returns undefined where text can't be measured.
 export function measureWidestBoldLabel(
   categories: string[],
   yAxisTickLabelStyle: AxisTickLabelStyle | undefined,
 ): number | undefined {
-  const context = document.createElement('canvas').getContext('2d');
-  if (!context) return undefined;
-  const fontSize = toCssFontSize(yAxisTickLabelStyle?.fontSize ?? Y_AXIS_LABEL_TEXT_STYLE.fontSize);
-  context.font = `${BOLD_FONT_WEIGHT} ${fontSize} ${getChartFontFamily()}`;
-  const widest = Math.max(0, ...categories.map((category) => context.measureText(category).width));
-  return Math.ceil(widest);
+  const widths = measureLabelWidths(categories, BOLD_FONT_WEIGHT, yAxisTickLabelStyle);
+  return widths && Math.ceil(Math.max(0, ...widths));
+}
+
+export type YAxisLabelWidths = { regular: number; bold: number };
+
+/**
+ * Text width of each y-axis label in pixels, regular and bold, by category. Returns undefined where
+ * text can't be measured.
+ */
+export function measureYAxisLabelWidths(
+  categories: string[],
+  yAxisTickLabelStyle: AxisTickLabelStyle | undefined,
+): Map<string, YAxisLabelWidths> | undefined {
+  const regularFontWeight = yAxisTickLabelStyle?.fontWeight ?? 'normal';
+  const regularWidths = measureLabelWidths(categories, regularFontWeight, yAxisTickLabelStyle);
+  const boldWidths = measureLabelWidths(categories, BOLD_FONT_WEIGHT, yAxisTickLabelStyle);
+  if (!regularWidths || !boldWidths) return undefined;
+  return new Map(
+    categories.map((category, index) => [
+      category,
+      { regular: regularWidths[index], bold: boldWidths[index] },
+    ]),
+  );
 }
 
 // Symmetric bounds from max(|ciLeft|, |ciRight|) *1.1
@@ -65,15 +95,22 @@ export function computeXTickPositions(xMin: number, xMax: number, interval: numb
 // width set on these styles; ECharts ignores a plain label's `width` when sizing the plot.
 export const Y_AXIS_LABEL_STYLE_NAMES = { regular: 'regular', bold: 'bold' } as const;
 
-export function buildBoldYAxisLabelFormatter(
-  boldCategories: (string | null | undefined)[],
-): (category: string) => string {
+type YAxisLabelStyleName = (typeof Y_AXIS_LABEL_STYLE_NAMES)[keyof typeof Y_AXIS_LABEL_STYLE_NAMES];
+
+function richTextMarkupPrefix(styleName: YAxisLabelStyleName): string {
+  return `{${styleName}|`;
+}
+
+export function buildBoldYAxisLabelFormatter(boldCategory: string): (category: string) => string {
   return (category: string) => {
-    const styleName = boldCategories.includes(category)
-      ? Y_AXIS_LABEL_STYLE_NAMES.bold
-      : Y_AXIS_LABEL_STYLE_NAMES.regular;
-    return `{${styleName}|${category}}`;
+    const styleName =
+      category === boldCategory ? Y_AXIS_LABEL_STYLE_NAMES.bold : Y_AXIS_LABEL_STYLE_NAMES.regular;
+    return `${richTextMarkupPrefix(styleName)}${category}}`;
   };
+}
+
+export function isBoldYAxisLabel(formattedLabel: string): boolean {
+  return formattedLabel.startsWith(richTextMarkupPrefix(Y_AXIS_LABEL_STYLE_NAMES.bold));
 }
 
 function buildYAxisLabelRichStyles(
@@ -162,10 +199,9 @@ export function buildXAxis(
 export function buildYAxis(
   props: ForestPlotProps,
   yAxisCategories: string[],
-  tooltip: EChartsOption['tooltip'],
+  yAxisLabelTooltip: TooltipOption | undefined,
   yAxisLabelFormatter: ((category: string) => string) | undefined,
 ): EChartsOption['yAxis'] {
-  const yAxisLabelTooltipFormatter = props.yAxisLabelTooltipFormatter;
   const rowHoverHighlightStyle = props.rowHoverHighlightStyle;
   const yAxisTickLabelStyle = props.yAxisTickLabelStyle;
 
@@ -183,16 +219,8 @@ export function buildYAxis(
     axisLine: props.yAxisLineStyle
       ? { show: true, onZero: false, lineStyle: props.yAxisLineStyle }
       : { show: false },
-    triggerEvent: Boolean(yAxisLabelTooltipFormatter),
-    tooltip: {
-      ...tooltip,
-      show: Boolean(yAxisLabelTooltipFormatter),
-      ...(yAxisLabelTooltipFormatter && {
-        // ECharts passes the formatted label as `name` (rich-text markup like `{b|ACC}` when
-        // the label is bold) and the raw category as `value`.
-        formatter: (params: CallbackDataParams) => yAxisLabelTooltipFormatter(String(params.value)),
-      }),
-    },
+    triggerEvent: Boolean(yAxisLabelTooltip),
+    tooltip: yAxisLabelTooltip ?? { show: false },
     axisLabel: {
       ...Y_AXIS_LABEL_TEXT_STYLE,
       margin: 30,

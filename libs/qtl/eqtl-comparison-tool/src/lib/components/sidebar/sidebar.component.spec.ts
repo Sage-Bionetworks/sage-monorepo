@@ -100,12 +100,10 @@ async function setup({
   const loadRows = async (loadedRows: Eqtl[]) => {
     comparisonToolService.fetchUnpinned(of({ data: loadedRows, totalCount: loadedRows.length }));
     component.fixture.detectChanges();
-    await component.fixture.whenStable();
   };
   const selectRow = async (rowId: string) => {
     comparisonToolService.selectRow(rowId);
     component.fixture.detectChanges();
-    await component.fixture.whenStable();
   };
   await loadRows(rows);
   const getPlotsDownload = (): DownloadDomImagesZipComponent =>
@@ -229,7 +227,7 @@ describe('SidebarComponent', () => {
     expect(getPlotLoadingStatusNames()).toEqual([]);
   });
 
-  it('shows the effect sizes by cell class plot in the Impact tab', async () => {
+  it('shows the effect size by cell class plot in the Impact tab', async () => {
     await setup();
     expect(queryImpactPlots().forestPlot).toBeVisible();
   });

@@ -1,15 +1,19 @@
 import { EChartsOption } from 'echarts';
 import { CallbackDataParams } from 'echarts/types/dist/shared';
-import { DEFAULT_COLOR } from '../constants';
-import { forestPlotItems } from '../mocks';
+import { DARK_TOOLTIP, DEFAULT_COLOR } from '../constants';
+import { forestPlotItems, forestPlotRowHoverHighlightStyle } from '../mocks';
 import { ForestPlotItem, ForestPlotProps } from '../models';
 import { GRID_TOP } from '../point-plot-defaults';
+import { TooltipOption } from '../types';
 import { initChart, setNoDataOption } from '../utils';
 import { APP_FONT_FAMILY_PROPERTY, getChartFontFamily } from '../utils/chart-font';
+import { TOOLTIP_NOTCH_CLASS } from '../utils/tooltip-utils';
 import {
   computeXBounds,
   computeXTickPositions,
+  isBoldYAxisLabel,
   measureWidestBoldLabel,
+  measureYAxisLabelWidths,
   Y_AXIS_LABEL_STYLE_NAMES,
 } from './forest-plot-axis';
 
@@ -32,6 +36,7 @@ import {
   CI_LINE_SERIES_ID,
   ciLineSeries,
   DOT_SERIES_ID,
+  POINT_TOOLTIP_TRANSITION_DURATION_S,
   resolveItemColor,
 } from './forest-plot-series';
 
@@ -209,7 +214,29 @@ describe('measureWidestBoldLabel', () => {
   });
 });
 
+describe('measureYAxisLabelWidths', () => {
+  const labelStyle = { fontSize: '12px', fontWeight: 400 };
+
+  it('measures each label in bold wider than in its regular weight', () => {
+    const widths = measureYAxisLabelWidths(['VASCULAR', 'OPC'], labelStyle);
+    expect(widths?.get('VASCULAR')?.bold).toBeGreaterThan(widths?.get('VASCULAR')?.regular ?? 0);
+    expect(widths?.get('OPC')?.bold).toBeGreaterThan(widths?.get('OPC')?.regular ?? 0);
+  });
+});
+
+describe('isBoldYAxisLabel', () => {
+  it('tells bold labels from regular ones', () => {
+    expect(isBoldYAxisLabel(bold('ASTRO'))).toBe(true);
+    expect(isBoldYAxisLabel(regular('ASTRO'))).toBe(false);
+  });
+
+  it('treats a label without rich-text markup as regular', () => {
+    expect(isBoldYAxisLabel('ACC')).toBe(false);
+  });
+});
+
 describe('ForestPlotChart', () => {
+  const updateAxisPointerEvent = 'updateAxisPointer';
   const mockSetOption = jest.fn();
   const mockDispose = jest.fn();
   const mockOn = jest.fn();
@@ -221,6 +248,7 @@ describe('ForestPlotChart', () => {
     on: mockOn,
     off: mockOff,
     dispatchAction: mockDispatchAction,
+    getZr: () => ({ painter: { getViewportRoot: () => document.createElement('div') } }),
   };
   const mockResizeObserver = { disconnect: jest.fn() };
 
@@ -234,6 +262,10 @@ describe('ForestPlotChart', () => {
 
   function getOption(): EChartsOption {
     return mockSetOption.mock.calls[0][0] as EChartsOption;
+  }
+
+  function getRegisteredEventNames(): string[] {
+    return mockOn.mock.calls.map(([eventName]) => eventName);
   }
 
   describe('constructor — initial height', () => {
@@ -387,6 +419,41 @@ describe('ForestPlotChart', () => {
       const yAxis = getOption().yAxis as { triggerEvent: boolean; tooltip: { show: boolean } };
       expect(yAxis.triggerEvent).toBe(true);
       expect(yAxis.tooltip.show).toBe(true);
+    });
+
+    it('pins y-axis label tooltips above their label, appending the tooltip to the body', () => {
+      makeChart({ yAxisLabelTooltipFormatter: (category) => category });
+      const yAxis = getOption().yAxis as { tooltip: TooltipOption };
+      expect(yAxis.tooltip.confine).toBe(false);
+      expect(getOption().tooltip).toMatchObject({
+        appendTo: 'body',
+        className: TOOLTIP_NOTCH_CLASS,
+      });
+    });
+
+    it('moves the y-axis label tooltip without a transition, so its notch stays on the label', () => {
+      makeChart({ yAxisLabelTooltipFormatter: (category) => category });
+      expect(getOption().tooltip).toMatchObject({ transitionDuration: 0 });
+    });
+
+    it('keeps point tooltips sliding between points', () => {
+      makeChart({ yAxisLabelTooltipFormatter: (category) => category });
+      const series = getOption().series as { id: string; tooltip: TooltipOption }[];
+      const dotSeries = series.find((seriesOption) => seriesOption.id === DOT_SERIES_ID);
+      expect(dotSeries?.tooltip.transitionDuration).toBe(POINT_TOOLTIP_TRANSITION_DURATION_S);
+    });
+
+    it('keeps point tooltips confined to the chart above their point', () => {
+      makeChart({ yAxisLabelTooltipFormatter: (category) => category });
+      expect(getOption().tooltip).toMatchObject({
+        confine: DARK_TOOLTIP.confine,
+        position: DARK_TOOLTIP.position,
+      });
+    });
+
+    it('leaves the tooltip in the chart when there are no y-axis label tooltips', () => {
+      makeChart();
+      expect(getOption().tooltip).toEqual(DARK_TOOLTIP);
     });
 
     it('passes the raw category to yAxisLabelTooltipFormatter when the label is bold', () => {
@@ -635,9 +702,7 @@ describe('ForestPlotChart', () => {
     });
 
     it('configures a y-axis line axisPointer when rowHoverHighlightStyle is provided', () => {
-      makeChart({
-        rowHoverHighlightStyle: { backgroundColor: 'rgba(158, 158, 158, 0.15)', thickness: 13 },
-      });
+      makeChart({ rowHoverHighlightStyle: forestPlotRowHoverHighlightStyle });
       const yAxis = getOption().yAxis as {
         axisPointer: {
           show: boolean;
@@ -647,14 +712,14 @@ describe('ForestPlotChart', () => {
       };
       expect(yAxis.axisPointer.show).toBe(true);
       expect(yAxis.axisPointer.type).toBe('line');
-      expect(yAxis.axisPointer.lineStyle.width).toBe(13);
-      expect(yAxis.axisPointer.lineStyle.color).toBe('rgba(158, 158, 158, 0.15)');
+      expect(yAxis.axisPointer.lineStyle.width).toBe(forestPlotRowHoverHighlightStyle.thickness);
+      expect(yAxis.axisPointer.lineStyle.color).toBe(
+        forestPlotRowHoverHighlightStyle.backgroundColor,
+      );
     });
 
     it('enables a top-level axisPointer with mousemove trigger for row hover', () => {
-      makeChart({
-        rowHoverHighlightStyle: { backgroundColor: 'rgba(0,0,0,0.1)', thickness: 10 },
-      });
+      makeChart({ rowHoverHighlightStyle: forestPlotRowHoverHighlightStyle });
       const axisPointer = getOption().axisPointer as { show: boolean; triggerOn: string };
       expect(axisPointer.show).toBe(true);
       expect(axisPointer.triggerOn).toBe('mousemove');
@@ -667,49 +732,54 @@ describe('ForestPlotChart', () => {
       expect(getOption().axisPointer).toBeUndefined();
     });
 
-    it('registers an updateAxisPointer listener when rowHoverHighlightStyle is provided', () => {
-      makeChart({
-        rowHoverHighlightStyle: { backgroundColor: 'rgba(0,0,0,0.1)', thickness: 13 },
-      });
-      expect(mockOn).toHaveBeenCalledWith('updateAxisPointer', expect.any(Function));
-    });
+    const rowHoverCases = [
+      {
+        rowHover: 'enabled',
+        rowHoverProps: { rowHoverHighlightStyle: forestPlotRowHoverHighlightStyle },
+      },
+      { rowHover: 'disabled', rowHoverProps: {} },
+    ];
 
-    it('does not register an updateAxisPointer listener by default', () => {
-      makeChart();
-      expect(mockOn).not.toHaveBeenCalled();
-    });
+    it.each(rowHoverCases)(
+      'leaves y-axis labels unformatted without a selected category when row hover is $rowHover',
+      ({ rowHoverProps }) => {
+        makeChart(rowHoverProps);
+        const { axisLabel } = getOption().yAxis as {
+          axisLabel: { formatter?: unknown; rich?: unknown; width?: number };
+        };
+        expect(axisLabel.formatter).toBeUndefined();
+        expect(axisLabel.rich).toBeUndefined();
+        expect(axisLabel.width).toBeUndefined();
+        expect(getRegisteredEventNames()).not.toContain(updateAxisPointerEvent);
+      },
+    );
 
-    it('configures rich text and an initial formatter on y-axis label when row hover is enabled', () => {
-      makeChart({
-        rowHoverHighlightStyle: { backgroundColor: 'rgba(0,0,0,0.1)', thickness: 13 },
-        yAxisTickLabelStyle: { fontSize: '18px', color: '#4A5056' },
-      });
-      const { axisLabel } = getOption().yAxis as { axisLabel: YAxisLabelOption };
-      // No category is hovered initially, so the formatter renders the regular style
-      expect(axisLabel.formatter('ACC')).toBe(regular('ACC'));
-      expect(axisLabel.rich[Y_AXIS_LABEL_STYLE_NAMES.bold].fontWeight).toBe(700);
-      // Both styles inherit typography from yAxisTickLabelStyle
-      for (const styleName of Object.values(Y_AXIS_LABEL_STYLE_NAMES)) {
-        expect(axisLabel.rich[styleName]).toMatchObject({ fontSize: '18px', color: '#4A5056' });
-      }
-    });
+    it.each(rowHoverCases)(
+      'bolds only the selected y-axis category when row hover is $rowHover',
+      ({ rowHoverProps }) => {
+        const selectedCategory = forestPlotItems[1].yAxisCategory;
+        const otherCategory = forestPlotItems[0].yAxisCategory;
+        const yAxisTickLabelStyle = { fontSize: '18px', color: '#4A5056' };
+        makeChart({
+          ...rowHoverProps,
+          selectedYAxisCategory: selectedCategory,
+          yAxisTickLabelStyle,
+        });
+        const { axisLabel } = getOption().yAxis as { axisLabel: YAxisLabelOption };
+        expect(axisLabel.formatter(selectedCategory)).toBe(bold(selectedCategory));
+        expect(axisLabel.formatter(otherCategory)).toBe(regular(otherCategory));
+        expect(axisLabel.rich[Y_AXIS_LABEL_STYLE_NAMES.bold].fontWeight).toBe(700);
+        for (const styleName of Object.values(Y_AXIS_LABEL_STYLE_NAMES)) {
+          expect(axisLabel.rich[styleName]).toMatchObject(yAxisTickLabelStyle);
+        }
+        expect(getRegisteredEventNames()).not.toContain(updateAxisPointerEvent);
+      },
+    );
 
-    it('bolds the selected y-axis category without row hover enabled', () => {
-      const selectedCategory = forestPlotItems[1].yAxisCategory;
-      makeChart({ selectedYAxisCategory: selectedCategory });
-      const { axisLabel } = getOption().yAxis as { axisLabel: YAxisLabelOption };
-      expect(axisLabel.formatter(selectedCategory)).toBe(bold(selectedCategory));
-      expect(axisLabel.formatter(forestPlotItems[0].yAxisCategory)).toBe(
-        regular(forestPlotItems[0].yAxisCategory),
-      );
-      expect(axisLabel.rich[Y_AXIS_LABEL_STYLE_NAMES.bold].fontWeight).toBe(700);
-      expect(mockOn).not.toHaveBeenCalled();
-    });
-
-    it('keeps every y-axis label the width of the widest bold label, so hovering does not shift the plot', () => {
+    it('keeps every y-axis label the width of the widest bold label, so changing the selected category does not shift the plot', () => {
       const yAxisTickLabelStyle = { fontSize: '12px' };
       makeChart({
-        rowHoverHighlightStyle: { backgroundColor: 'rgba(0,0,0,0.1)', thickness: 13 },
+        selectedYAxisCategory: forestPlotItems[1].yAxisCategory,
         yAxisTickLabelStyle,
       });
       const { axisLabel } = getOption().yAxis as { axisLabel: YAxisLabelOption };
@@ -723,14 +793,6 @@ describe('ForestPlotChart', () => {
           backgroundColor: 'transparent',
         });
       }
-    });
-
-    it('leaves y-axis labels unformatted without a selected category or row hover', () => {
-      makeChart();
-      const yAxis = getOption().yAxis as { axisLabel: { formatter?: unknown; rich?: unknown } };
-      expect(yAxis.axisLabel.formatter).toBeUndefined();
-      expect(yAxis.axisLabel.rich).toBeUndefined();
-      expect((yAxis.axisLabel as { width?: number }).width).toBeUndefined();
     });
   });
 });

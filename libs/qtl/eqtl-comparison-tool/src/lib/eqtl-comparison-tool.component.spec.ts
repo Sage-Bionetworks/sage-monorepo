@@ -260,7 +260,6 @@ describe('EqtlComparisonToolComponent', () => {
   it('shows the first row in the sidebar chiclets, with the sidebar tabs', async () => {
     const { fixture } = await setup(mockPage([eqtlMock]));
     fixture.detectChanges();
-    await fixture.whenStable();
     const chicletList = screen.getByRole('list', { name: SIDEBAR_CHICLET_LIST_ARIA_LABEL });
     expect(within(chicletList).getByText(eqtlMock.variant)).toBeInTheDocument();
     expect(within(chicletList).getByText(eqtlMock.gene_symbol)).toBeInTheDocument();

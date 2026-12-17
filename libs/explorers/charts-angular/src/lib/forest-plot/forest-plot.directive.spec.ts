@@ -3,6 +3,7 @@ import {
   ForestPlotChart,
   ForestPlotItem,
   forestPlotItems,
+  forestPlotRowHoverHighlightStyle,
 } from '@sagebionetworks/explorers/charts';
 import { render, screen } from '@testing-library/angular';
 import { ForestPlotDirective } from './forest-plot.directive';
@@ -69,13 +70,14 @@ describe('ForestPlotDirective', () => {
         [showXAxisLabelsOnTop]="true"
         [xAxisGridLineStyle]="{ width: 1, color: '#D0D4D9', type: 'dotted' }"
         [yAxisGridLineStyle]="{ width: 1, color: '#F1F2F4', type: 'solid' }"
-        [rowHoverHighlightStyle]="{ backgroundColor: 'rgba(158, 158, 158, 0.15)', thickness: 13 }"
+        [rowHoverHighlightStyle]="rowHoverHighlightStyle"
         [plotAreaMargins]="{ right: 10 }"
       ></div>`,
     })
     class StyledTestComponent {
       items = forestPlotItems;
       selectedYAxisCategory = forestPlotItems[1].yAxisCategory;
+      rowHoverHighlightStyle = forestPlotRowHoverHighlightStyle;
     }
 
     const setOptionsSpy = jest.spyOn(ForestPlotChart.prototype, 'setOptions');
@@ -93,7 +95,7 @@ describe('ForestPlotDirective', () => {
         showXAxisLabelsOnTop: true,
         xAxisGridLineStyle: { width: 1, color: '#D0D4D9', type: 'dotted' },
         yAxisGridLineStyle: { width: 1, color: '#F1F2F4', type: 'solid' },
-        rowHoverHighlightStyle: { backgroundColor: 'rgba(158, 158, 158, 0.15)', thickness: 13 },
+        rowHoverHighlightStyle: forestPlotRowHoverHighlightStyle,
         plotAreaMargins: { right: 10 },
       }),
     );
