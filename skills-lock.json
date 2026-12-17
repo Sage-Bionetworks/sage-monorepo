@@ -1,5 +1,13 @@
 {
   "skills": {
+    "gh": {
+      "commit": "232324079e57a4ff289668f8bef47240e9b5d42e",
+      "computedHash": "30ce82e81a0cc75feaa5276b9fb11873543682da0182ed44c21eb4d2f39993f3",
+      "installMode": "copy",
+      "skillPath": "skills/gh/SKILL.md",
+      "source": "Sage-Bionetworks/web-dev-agent-plugins",
+      "sourceType": "github"
+    },
     "grill-me": {
       "commit": "232324079e57a4ff289668f8bef47240e9b5d42e",
       "computedHash": "ab1acb9fbd9eaee03da254abb8a8de228d1e7a07475fe959da4a5eefa34ea4b9",

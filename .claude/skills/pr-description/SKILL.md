@@ -197,6 +197,7 @@ verify to gain confidence this PR is correct.
 - Suggest **specific screens or components** to screenshot, not generic "take a screenshot"
 - Use the before/after table format from the template
 - Be precise: "Screenshot the gene details page header at /genes/APOE" is better than "Screenshot the page"
+- If the user wants the screenshots captured and uploaded into the PR, use the pr-media-upload skill
 - If the change is purely backend or config, omit the Preview section entirely
 
 ---
