@@ -1,8 +1,16 @@
-import { afterNextRender, Directive, ElementRef, inject, OnDestroy } from '@angular/core';
+import {
+  afterNextRender,
+  booleanAttribute,
+  Directive,
+  ElementRef,
+  inject,
+  input,
+  OnDestroy,
+} from '@angular/core';
 
 // Components using this directive must read var(--widest-line-width) in their styles, with a
-// fallback for before the first measurement. The property is removed while measuring, so a style
-// may cap the host's own width with it.
+// fallback for before the first measurement. A style that caps the host's own width with it must
+// also set capsOwnWidth on the host.
 export const WIDEST_LINE_WIDTH_PROPERTY = '--widest-line-width';
 
 /**
@@ -14,6 +22,12 @@ export const WIDEST_LINE_WIDTH_PROPERTY = '--widest-line-width';
   selector: '[explorersWidestLineWidth]',
 })
 export class WidestLineWidthDirective implements OnDestroy {
+  /**
+   * Measures the text without the host's cap, so a capped host can widen again, and also tracks the
+   * container's width, since a capped host keeps its size when its container widens.
+   */
+  readonly capsOwnWidth = input(false, { transform: booleanAttribute });
+
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   private resizeObserver?: ResizeObserver;
@@ -28,8 +42,8 @@ export class WidestLineWidthDirective implements OnDestroy {
       // inside its own resize callback is a ResizeObserver loop error, so resizes update next frame.
       this.resizeObserver = new ResizeObserver(() => this.scheduleUpdate());
       this.resizeObserver.observe(this.element);
-      // A host capped at its widest line keeps its size when its container widens.
-      if (this.element.parentElement) this.resizeObserver.observe(this.element.parentElement);
+      const container = this.element.parentElement;
+      if (this.capsOwnWidth() && container) this.resizeObserver.observe(container);
 
       // New text can wrap to a different widest line without resizing the host.
       this.textObserver = new MutationObserver(() => this.updateWidestLineWidth());
@@ -61,7 +75,7 @@ export class WidestLineWidthDirective implements OnDestroy {
   private updateWidestLineWidth() {
     const style = this.element.style;
     const previousWidth = style.getPropertyValue(WIDEST_LINE_WIDTH_PROPERTY);
-    style.removeProperty(WIDEST_LINE_WIDTH_PROPERTY);
+    if (this.capsOwnWidth()) style.removeProperty(WIDEST_LINE_WIDTH_PROPERTY);
 
     const lineWidths = this.getTextLineWidths();
     const width = lineWidths.length > 0 ? `${Math.ceil(Math.max(...lineWidths))}px` : previousWidth;

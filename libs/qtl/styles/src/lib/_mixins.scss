@@ -8,6 +8,7 @@
 
 // The info button sits right of the title and centered on it, unlike Figma's boxplot, which puts
 // it at the caption's edge.
+// TODO: confirm the info button placement with design (EX-368)
 @mixin chart-caption-with-info {
   display: flex;
   gap: 4px;
@@ -16,7 +17,7 @@
 }
 
 // A wrapped title would fill the caption and push the info button to the edge, so the title is
-// capped at its widest line, which WidestLineWidthDirective measures.
+// capped at its widest line. Put WidestLineWidthDirective on the title, with capsOwnWidth set.
 @mixin chart-caption-title-with-info {
   @include chart-caption;
 
