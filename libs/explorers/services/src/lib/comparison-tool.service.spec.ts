@@ -6,6 +6,7 @@ import {
   KEEP_COMPARISON_TOOL_STATE,
   MAX_PIN_LIMIT,
   NO_NOUNS,
+  SELECTED_ROW_QUERY_PARAM_KEY,
 } from '@sagebionetworks/explorers/constants';
 import {
   ComparisonToolColumn,
@@ -35,7 +36,11 @@ import {
   PinAllFetch,
   PINNED_FETCH_ERROR_MESSAGE,
   RESERVED_FILTER_KEY_MESSAGE,
+  SELECTED_ROW_FETCH_ERROR_MESSAGE,
   SELECTED_ROW_NOT_FOUND_MESSAGE,
+  UNMATCHED_URL_SELECTED_ROW_MESSAGE,
+  SelectedRowFetch,
+  SelectedRowLookup,
   UNMATCHED_KEEP_STATE_LINK_CATEGORIES_MESSAGE,
   UNMATCHED_URL_CATEGORIES_MESSAGE,
   UNPINNED_FETCH_ERROR_MESSAGE,
@@ -129,6 +134,14 @@ describe('ComparisonToolService', () => {
 
   const failedRequest = () => throwError(() => requestError);
 
+  const badRequestError = new HttpRequestError(
+    new HttpErrorResponse({
+      status: HttpStatusCode.BadRequest,
+      url: 'https://qtlexplorer.org/api/v1/comparison-tools/eqtl',
+    }),
+    'GET',
+  );
+
   // A cold source like an HTTP request: the first subscription fails, and each later one (a retry)
   // gets `retried()`
   const failsOnce = <R>(retried: () => Observable<R>) => {
@@ -143,6 +156,7 @@ describe('ComparisonToolService', () => {
       selection?: string[];
       initialParams?: ComparisonToolUrlParams;
       pinAllFetch?: PinAllFetch<Row>;
+      selectedRowFetch?: SelectedRowFetch<Row>;
     } = {},
   ) => {
     paramsSubject = new BehaviorSubject<ComparisonToolUrlParams>(options.initialParams ?? {});
@@ -151,6 +165,7 @@ describe('ComparisonToolService', () => {
       config$: of(configs),
       queryParams$: paramsSubject.asObservable(),
       pinAllFetch: options.pinAllFetch ?? noMatchingRows,
+      selectedRowFetch: options.selectedRowFetch,
       initialSelection: options.selection,
     });
   };
@@ -2520,6 +2535,782 @@ describe('ComparisonToolService', () => {
 
     const getLastNavigateCall = () => (mockRouter.navigate as jest.Mock).mock.calls.at(-1);
 
+    describe('selected row sync', () => {
+      const enableRowSelection = () =>
+        service.setViewConfig({ rowSelectionEnabled: true, rowIdDataKey: '_id' });
+
+      const showResults = (ids: string[], selectedRowLookup?: SelectedRowLookup) => {
+        service.fetchUnpinned(
+          of({ data: ids.map((id) => ({ _id: id })), totalCount: ids.length, selectedRowLookup }),
+        );
+        tick();
+      };
+
+      const lastSelectedParam = () =>
+        getLastNavigateCall()?.[1]?.queryParams?.[SELECTED_ROW_QUERY_PARAM_KEY];
+
+      it('should write the automatically selected first row to the URL', fakeAsync(() => {
+        connectService();
+        enableRowSelection();
+        flushInitialUrlSync();
+
+        showResults(['row-1', 'row-2']);
+
+        expect(lastSelectedParam()).toEqual('row-1');
+      }));
+
+      it('should write a clicked row to the URL', fakeAsync(() => {
+        connectService();
+        enableRowSelection();
+        flushInitialUrlSync();
+        showResults(['row-1', 'row-2']);
+
+        service.selectRow('row-2');
+        tick();
+
+        expect(lastSelectedParam()).toEqual('row-2');
+      }));
+
+      it('should write a row clicked while the URL echoes the previous click', fakeAsync(() => {
+        connectService();
+        enableRowSelection();
+        flushInitialUrlSync();
+        showResults(['row-1', 'row-2', 'row-3']);
+        service.selectRow('row-2');
+        tick();
+        const echoedParams = deserializeComparisonToolUrlParams(
+          getLastNavigateCall()?.[1]?.queryParams ?? {},
+        );
+
+        service.selectRow('row-3');
+        paramsSubject.next(echoedParams);
+        tick();
+
+        expect(lastSelectedParam()).toEqual('row-3');
+      }));
+
+      it('should write a sort changed while the URL echoes the previous click', fakeAsync(() => {
+        connectService();
+        enableRowSelection();
+        flushInitialUrlSync();
+        showResults(['row-1', 'row-2']);
+        service.selectRow('row-2');
+        tick();
+        const echoedParams = deserializeComparisonToolUrlParams(
+          getLastNavigateCall()?.[1]?.queryParams ?? {},
+        );
+
+        service.setSort([{ field: 'name', order: -1 }]);
+        paramsSubject.next(echoedParams);
+        tick();
+
+        const queryParams = getLastNavigateCall()?.[1]?.queryParams;
+        expect(queryParams?.sortFields).toEqual('name');
+        expect(queryParams?.sortOrders).toEqual('-1');
+      }));
+
+      it.each([
+        ['a header link', true],
+        ['a plain navigation', false],
+      ])(
+        'should keep the selected row and write it to the URL when coming back to the CT through %s',
+        (_, keepState) =>
+          fakeAsync(() => {
+            connectService();
+            enableRowSelection();
+            flushInitialUrlSync();
+            showResults(['row-1', 'row-2']);
+            service.selectRow('row-2');
+            tick();
+
+            service.disconnect();
+            (mockActivatedRoute.snapshot as { queryParams: Record<string, string> }).queryParams =
+              {};
+            if (keepState) {
+              currentNavigation.set(keepStateNavigation);
+            }
+            (mockRouter.navigate as jest.Mock).mockClear();
+            connectService();
+            tick();
+
+            expect(service.selectedRowId()).toBe('row-2');
+            expect(lastSelectedParam()).toEqual('row-2');
+          })(),
+      );
+
+      it('should keep the selected row selected when Pin All pins it', fakeAsync(() => {
+        const pinAllFetch: PinAllFetch<Row> = () =>
+          of({ rows: [row('row-1'), row('row-2')], totalElements: 2 });
+        connectService(mockComparisonToolDataConfig, { pinAllFetch });
+        enableRowSelection();
+        flushInitialUrlSync();
+        showResults(['row-1', 'row-2', 'row-3']);
+        service.selectRow('row-2');
+        tick();
+
+        service.pinAll();
+        tick();
+        showResults(['row-3'], { rowId: 'row-2', inResults: false });
+
+        expect(service.isPinned('row-2')).toBe(true);
+        expect(service.selectedRowId()).toBe('row-2');
+        expect(service.selectedRow()).toEqual(row('row-2'));
+        expect(lastSelectedParam()).toEqual('row-2');
+      }));
+
+      it('should remove selected from the URL when nothing is selected', fakeAsync(() => {
+        connectService();
+        enableRowSelection();
+        flushInitialUrlSync();
+        showResults(['row-1', 'row-2']);
+        service.selectRow('row-2');
+        tick();
+
+        showResults([], { rowId: 'row-2', inResults: false });
+
+        expect(service.selectedRowId()).toBeNull();
+        expect(lastSelectedParam()).toBeNull();
+      }));
+
+      it('should never write a selected row when row selection is off', fakeAsync(() => {
+        connectService();
+        flushInitialUrlSync();
+        showResults(['row-1', 'row-2']);
+        service.pinItem(row('row-1'));
+        service.fetchPinned(of({ data: [{ _id: 'row-1' }], totalCount: 1 }));
+        tick();
+
+        const navigateCalls = (mockRouter.navigate as jest.Mock).mock.calls;
+        expect(navigateCalls.length).toBeGreaterThan(0);
+        for (const [, navigationExtras] of navigateCalls) {
+          expect(navigationExtras.queryParams[SELECTED_ROW_QUERY_PARAM_KEY] ?? null).toBeNull();
+        }
+      }));
+
+      describe('restored from the URL', () => {
+        const connectWithUrl = (initialParams: ComparisonToolUrlParams) => {
+          injectService();
+          enableRowSelection();
+          connectService(mockComparisonToolDataConfig, { initialParams });
+        };
+
+        it("should write back only the first of the URL's selected rows", fakeAsync(() => {
+          (mockActivatedRoute.snapshot as { queryParams: Record<string, string> }).queryParams = {
+            [SELECTED_ROW_QUERY_PARAM_KEY]: 'row-2,row-3',
+          };
+          connectWithUrl({ selectedRowId: 'row-2' });
+          flushInitialUrlSync();
+          showResults(['row-1', 'row-2', 'row-3']);
+
+          expect(service.selectedRowId()).toBe('row-2');
+          expect(lastSelectedParam()).toBe('row-2');
+        }));
+
+        it("should select the URL's row on load, without selecting the first row first", fakeAsync(() => {
+          connectWithUrl({ selectedRowId: 'row-2' });
+          expect(service.selectedRowId()).toBe('row-2');
+
+          showResults(['row-1', 'row-2'], { rowId: 'row-2', inResults: true });
+
+          expect(service.selectedRowId()).toBe('row-2');
+        }));
+
+        it("should keep the URL's row selected when it is on another page", fakeAsync(() => {
+          connectWithUrl({ selectedRowId: 'row-30' });
+
+          showResults(['row-1', 'row-2'], { rowId: 'row-30', inResults: true });
+
+          expect(service.selectedRowId()).toBe('row-30');
+        }));
+
+        it("should select the first result when the URL's row is no longer in the results", fakeAsync(() => {
+          connectWithUrl({ selectedRowId: 'row-30' });
+          flushInitialUrlSync();
+
+          showResults(['row-1', 'row-2'], { rowId: 'row-30', inResults: false });
+
+          expect(service.selectedRowId()).toBe('row-1');
+          expect(lastSelectedParam()).toEqual('row-1');
+        }));
+
+        it("should not report the URL's pinned row missing before the pinned rows land", fakeAsync(() => {
+          const loggerErrorSpy = jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+          connectWithUrl({ pinnedItems: ['row-2'], selectedRowId: 'row-2' });
+          // Before the table's first fetches start
+          tick();
+          const pinnedRows$ = new Subject<ComparisonToolFetchResult<Row>>();
+          service.fetchPinned(pinnedRows$);
+          showResults(['row-1']);
+
+          pinnedRows$.next({ data: [{ _id: 'row-2' }], totalCount: 1 });
+          pinnedRows$.complete();
+          tick();
+
+          expect(service.selectedRow()).toEqual({ _id: 'row-2' });
+          expect(loggerErrorSpy).not.toHaveBeenCalledWith(
+            SELECTED_ROW_NOT_FOUND_MESSAGE,
+            expect.anything(),
+          );
+        }));
+
+        it("should keep the URL's row selected when the URL also pins it", fakeAsync(() => {
+          connectWithUrl({ pinnedItems: ['row-2'], selectedRowId: 'row-2' });
+          service.fetchPinned(of({ data: [{ _id: 'row-2' }], totalCount: 1 }));
+          tick();
+
+          showResults(['row-1']);
+
+          expect(service.selectedRowId()).toBe('row-2');
+        }));
+
+        it('should select the row an external URL change names', fakeAsync(() => {
+          connectWithUrl({});
+          showResults(['row-1', 'row-2', 'row-3']);
+
+          paramsSubject.next({ selectedRowId: 'row-3' });
+          tick();
+
+          expect(service.selectedRowId()).toBe('row-3');
+        }));
+
+        it('should select the first result when an external URL change removes selected', fakeAsync(() => {
+          connectWithUrl({ selectedRowId: 'row-2' });
+          flushInitialUrlSync();
+          showResults(['row-1', 'row-2'], { rowId: 'row-2', inResults: true });
+
+          paramsSubject.next({});
+          tick();
+
+          expect(service.selectedRowId()).toBe('row-1');
+        }));
+
+        it('should not reapply a selection the tool wrote to the URL itself', fakeAsync(() => {
+          connectWithUrl({});
+          flushInitialUrlSync();
+          showResults(['row-1', 'row-2', 'row-3']);
+          service.selectRow('row-2');
+          tick();
+          const writtenUrl = deserializeComparisonToolUrlParams(
+            getLastNavigateCall()?.[1]?.queryParams ?? {},
+          );
+          service.selectRow('row-3');
+
+          // The URL the tool wrote for row-2 arrives after row-3 was clicked
+          paramsSubject.next(writtenUrl);
+          tick();
+
+          expect(service.selectedRowId()).toBe('row-3');
+        }));
+
+        describe('fetched by id', () => {
+          const connectWithFetch = (
+            initialParams: ComparisonToolUrlParams,
+            selectedRowFetch: SelectedRowFetch<Row>,
+          ) => {
+            injectService();
+            enableRowSelection();
+            connectService(mockComparisonToolDataConfig, { initialParams, selectedRowFetch });
+          };
+
+          it("should show the fetched row when the URL's row is on another page", fakeAsync(() => {
+            const loggerErrorSpy = jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+            connectWithFetch({ selectedRowId: 'row-30' }, () => of(row('row-30')));
+
+            showResults(['row-1', 'row-2']);
+
+            expect(service.selectedRowId()).toBe('row-30');
+            expect(service.selectedRow()).toEqual(row('row-30'));
+            expect(loggerErrorSpy).not.toHaveBeenCalledWith(
+              SELECTED_ROW_NOT_FOUND_MESSAGE,
+              expect.anything(),
+            );
+          }));
+
+          it("should select the fetched row under its own id when the URL's id differs in case", fakeAsync(() => {
+            connectWithFetch({ selectedRowId: 'row-30~astro' }, () => of(row('row-30~Astro')));
+            flushInitialUrlSync();
+
+            showResults(['row-1', 'row-2']);
+
+            expect(service.selectedRowId()).toBe('row-30~Astro');
+            expect(service.selectedRow()).toEqual(row('row-30~Astro'));
+            expect(lastSelectedParam()).toBe('row-30~Astro');
+          }));
+
+          it("should fetch the URL's pinned row once the pin limit trims it", fakeAsync(() => {
+            const selectedRowFetch = jest.fn(() => of(row('row-3')));
+            connectWithFetch(
+              { pinnedItems: ['row-2', 'row-3'], selectedRowId: 'row-3' },
+              selectedRowFetch,
+            );
+            service.setPinLimit(1);
+            service.fetchPinned(of({ data: rows('row-2', 'row-3'), totalCount: 2 }));
+            tick();
+
+            showResults(['row-1'], { rowId: 'row-3', inResults: true });
+
+            expect(selectedRowFetch).toHaveBeenCalledWith(expect.anything(), 'row-3');
+            expect(service.selectedRow()).toEqual(row('row-3'));
+          }));
+
+          it('should fetch the selected row, without reporting it missing, when the pin limit trims its pin after the results land', fakeAsync(() => {
+            const loggerErrorSpy = jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+            const selectedRowFetch = jest.fn(() => of(row('row-3')));
+            connectWithFetch(
+              { pinnedItems: ['row-2', 'row-3'], selectedRowId: 'row-3' },
+              selectedRowFetch,
+            );
+            service.setPinLimit(1);
+            const pinnedRows$ = new Subject<ComparisonToolFetchResult<Row>>();
+            service.fetchPinned(pinnedRows$);
+            showResults(['row-1']);
+
+            pinnedRows$.next({ data: rows('row-2', 'row-3'), totalCount: 2 });
+            pinnedRows$.complete();
+            tick();
+
+            expect(selectedRowFetch).toHaveBeenCalledWith(expect.anything(), 'row-3');
+            expect(service.selectedRow()).toEqual(row('row-3'));
+            expect(loggerErrorSpy).not.toHaveBeenCalledWith(
+              SELECTED_ROW_NOT_FOUND_MESSAGE,
+              expect.anything(),
+            );
+          }));
+
+          it("should select the pinned row under its own id when the URL's pin and selection differ in case", fakeAsync(() => {
+            connectWithFetch({ pinnedItems: ['row-3~ASTRO'], selectedRowId: 'row-3~ASTRO' }, () =>
+              of(row('row-3~astro')),
+            );
+            service.fetchPinned(of({ data: rows('row-3~astro'), totalCount: 1 }));
+            tick();
+
+            showResults(['row-1']);
+
+            expect(service.selectedRowId()).toBe('row-3~astro');
+            expect(service.selectedRow()).toEqual(row('row-3~astro'));
+          }));
+
+          it('should not fetch a selected row that is in the loaded results', fakeAsync(() => {
+            const selectedRowFetch = jest.fn(() => of(row('row-2')));
+            connectWithFetch({}, selectedRowFetch);
+            showResults(['row-1', 'row-2']);
+            service.selectRow('row-2');
+
+            showResults(['row-1', 'row-2'], { rowId: 'row-2', inResults: true });
+
+            expect(selectedRowFetch).not.toHaveBeenCalled();
+          }));
+
+          it('should warn and select the first result when the fetch finds no row', fakeAsync(() => {
+            const loggerWarnSpy = jest.spyOn(SourceLogger.prototype, 'warn').mockImplementation();
+            connectWithFetch({ selectedRowId: 'row-30' }, () => of(undefined));
+
+            showResults(['row-1', 'row-2']);
+
+            expect(service.selectedRowId()).toBe('row-1');
+            expect(loggerWarnSpy).toHaveBeenCalledWith(UNMATCHED_URL_SELECTED_ROW_MESSAGE, {
+              selectedRowId: 'row-30',
+            });
+          }));
+
+          it('should select the first result when the fetch completes without a row', fakeAsync(() => {
+            jest.spyOn(SourceLogger.prototype, 'warn').mockImplementation();
+            connectWithFetch({ selectedRowId: 'row-30' }, () => EMPTY);
+
+            showResults(['row-1', 'row-2']);
+
+            expect(service.selectedRowId()).toBe('row-1');
+          }));
+
+          // A lookup that never answers, and records when it's cancelled
+          const hangingLookup = () => {
+            const state = { isCancelled: false };
+            const fetch = jest.fn<Observable<Row>, Parameters<SelectedRowFetch<Row>>>(
+              () =>
+                new Observable<Row>(() => () => {
+                  state.isCancelled = true;
+                }),
+            );
+            return { fetch, state };
+          };
+
+          const sortBy = (order: 1 | -1) => {
+            service.setSort([{ field: 'name', order }]);
+            tick();
+          };
+
+          it("should stop looking up the URL's row once another row is clicked", fakeAsync(() => {
+            const lookup = hangingLookup();
+            connectWithFetch({ selectedRowId: 'row-30' }, lookup.fetch);
+            flushInitialUrlSync();
+            showResults(['row-1', 'row-2']);
+
+            service.selectRow('row-2');
+            tick();
+            sortBy(-1);
+            sortBy(1);
+
+            expect(lookup.state.isCancelled).toBe(true);
+            expect(lookup.fetch).toHaveBeenCalledTimes(1);
+          }));
+
+          it("should stop looking up the URL's row once a URL change drops the selection", fakeAsync(() => {
+            const lookup = hangingLookup();
+            connectWithFetch({ selectedRowId: 'row-30' }, lookup.fetch);
+            flushInitialUrlSync();
+            showResults(['row-1', 'row-2']);
+
+            paramsSubject.next({});
+            tick();
+            sortBy(-1);
+
+            expect(lookup.state.isCancelled).toBe(true);
+            expect(lookup.fetch).toHaveBeenCalledTimes(1);
+          }));
+
+          it('should stop looking up a row once Pin All pins it, without reporting it missing', fakeAsync(() => {
+            const loggerErrorSpy = jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+            const lookup = hangingLookup();
+            injectService();
+            enableRowSelection();
+            connectService(mockComparisonToolDataConfig, {
+              initialParams: { selectedRowId: 'row-30' },
+              selectedRowFetch: lookup.fetch,
+              pinAllFetch: () => of({ rows: rows('row-1', 'row-30'), totalElements: 2 }),
+            });
+            flushInitialUrlSync();
+            showResults(['row-1', 'row-2']);
+
+            service.pinAll();
+            tick();
+            service.fetchPinned(of({ data: rows('row-1', 'row-30'), totalCount: 2 }));
+            tick();
+            sortBy(-1);
+
+            expect(loggerErrorSpy).not.toHaveBeenCalledWith(
+              SELECTED_ROW_NOT_FOUND_MESSAGE,
+              expect.anything(),
+            );
+            expect(lookup.state.isCancelled).toBe(true);
+            expect(lookup.fetch).toHaveBeenCalledTimes(1);
+            expect(service.selectedRow()).toEqual(row('row-30'));
+          }));
+
+          it('should not look the row up again once its pinned row loads and it is unpinned', fakeAsync(() => {
+            const lookup = hangingLookup();
+            injectService();
+            enableRowSelection();
+            connectService(mockComparisonToolDataConfig, {
+              initialParams: { selectedRowId: 'row-30' },
+              selectedRowFetch: lookup.fetch,
+              pinAllFetch: () => of({ rows: rows('row-1', 'row-30'), totalElements: 2 }),
+            });
+            flushInitialUrlSync();
+            showResults(['row-1', 'row-2']);
+            service.pinAll();
+            tick();
+            service.fetchPinned(of({ data: rows('row-1', 'row-30'), totalCount: 2 }));
+            tick();
+
+            service.unpinItem('row-30');
+            tick();
+
+            expect(lookup.fetch).toHaveBeenCalledTimes(1);
+            expect(service.selectedRowIdForUnpinnedFetch()).toBe('row-30');
+          }));
+
+          it('should not report a pinned row missing when the pinned fetch fails', fakeAsync(() => {
+            const loggerErrorSpy = jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+            connectWithFetch({ pinnedItems: ['row-2'], selectedRowId: 'row-2' }, jest.fn());
+            tick();
+
+            service.fetchPinned(failedRequest());
+            showResults(['row-1', 'row-3']);
+
+            expect(service.pinnedFetchFailed()).toBe(true);
+            expect(loggerErrorSpy).not.toHaveBeenCalledWith(
+              SELECTED_ROW_NOT_FOUND_MESSAGE,
+              expect.anything(),
+            );
+          }));
+
+          it('should not show the row fetched earlier once the URL selects it again', fakeAsync(() => {
+            const lookups = [of(row('row-30')), new Subject<Row>()];
+            connectWithFetch({ selectedRowId: 'row-30' }, () => lookups.shift() ?? EMPTY);
+            flushInitialUrlSync();
+            showResults(['row-1', 'row-2']);
+            expect(service.selectedRow()).toEqual(row('row-30'));
+
+            service.selectRow('row-1');
+            tick();
+            paramsSubject.next({ selectedRowId: 'row-30' });
+            tick();
+
+            expect(service.selectedRowId()).toBe('row-30');
+            expect(service.selectedRow()).toBeUndefined();
+          }));
+
+          it('should keep looking up rows after a fetch throws', fakeAsync(() => {
+            jest.spyOn(SourceLogger.prototype, 'warn').mockImplementation();
+            const selectedRowFetch = jest
+              .fn()
+              .mockImplementationOnce(() => {
+                throw requestError;
+              })
+              .mockReturnValue(of(row('row-40')));
+            connectWithFetch({ selectedRowId: 'row-30' }, selectedRowFetch);
+            tick();
+
+            paramsSubject.next({ selectedRowId: 'row-40' });
+            tick();
+
+            expect(selectedRowFetch).toHaveBeenCalledTimes(2);
+            expect(service.selectedRow()).toEqual(row('row-40'));
+          }));
+
+          it('should keep the row selected and warn when the fetch fails', fakeAsync(() => {
+            const loggerWarnSpy = jest.spyOn(SourceLogger.prototype, 'warn').mockImplementation();
+            connectWithFetch({ selectedRowId: 'row-30' }, failedRequest);
+            flushInitialUrlSync();
+
+            showResults(['row-1', 'row-2']);
+
+            expect(service.selectedRowId()).toBe('row-30');
+            expect(lastSelectedParam()).toBe('row-30');
+            expect(loggerWarnSpy).toHaveBeenCalledWith(
+              formatHttpErrorReportMessage(SELECTED_ROW_FETCH_ERROR_MESSAGE, requestError),
+              expect.anything(),
+              requestError,
+            );
+          }));
+
+          it('should not report the row missing after its fetch fails', fakeAsync(() => {
+            jest.spyOn(SourceLogger.prototype, 'warn').mockImplementation();
+            const loggerErrorSpy = jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+            connectWithFetch({ selectedRowId: 'row-30' }, failedRequest);
+            flushInitialUrlSync();
+            showResults(['row-1', 'row-2']);
+
+            sortBy(-1);
+            showResults(['row-2', 'row-1']);
+            showResults(['row-3'], { rowId: 'row-30', inResults: false });
+
+            expect(loggerErrorSpy).not.toHaveBeenCalledWith(
+              SELECTED_ROW_NOT_FOUND_MESSAGE,
+              expect.anything(),
+            );
+            expect(service.selectedRowId()).toBe('row-3');
+          }));
+
+          it('should not report a trimmed pin missing after its fetch fails', fakeAsync(() => {
+            jest.spyOn(SourceLogger.prototype, 'warn').mockImplementation();
+            const loggerErrorSpy = jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+            connectWithFetch(
+              { pinnedItems: ['row-2', 'row-3'], selectedRowId: 'row-3' },
+              failedRequest,
+            );
+            service.setPinLimit(1);
+            const pinnedRows$ = new Subject<ComparisonToolFetchResult<Row>>();
+            service.fetchPinned(pinnedRows$);
+            showResults(['row-1']);
+
+            pinnedRows$.next({ data: rows('row-2', 'row-3'), totalCount: 2 });
+            pinnedRows$.complete();
+            tick();
+
+            expect(service.selectedRowId()).toBe('row-3');
+            expect(loggerErrorSpy).not.toHaveBeenCalledWith(
+              SELECTED_ROW_NOT_FOUND_MESSAGE,
+              expect.anything(),
+            );
+          }));
+
+          it('should look the row up again once the results say it is there after a failed fetch', fakeAsync(() => {
+            jest.spyOn(SourceLogger.prototype, 'warn').mockImplementation();
+            jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+            const { source$ } = failsOnce(() => of(row('row-30')));
+            connectWithFetch({ selectedRowId: 'row-30' }, () => source$);
+            showResults(['row-1', 'row-2']);
+
+            showResults(['row-1', 'row-2'], { rowId: 'row-30', inResults: true });
+
+            expect(service.selectedRow()).toEqual(row('row-30'));
+          }));
+
+          it('should select the first result when the fetch fails with a bad request', fakeAsync(() => {
+            const loggerWarnSpy = jest.spyOn(SourceLogger.prototype, 'warn').mockImplementation();
+            connectWithFetch({ selectedRowId: 'not~a~row' }, () =>
+              throwError(() => badRequestError),
+            );
+
+            showResults(['row-1', 'row-2']);
+
+            expect(service.selectedRowId()).toBe('row-1');
+            expect(loggerWarnSpy).not.toHaveBeenCalledWith(
+              UNMATCHED_URL_SELECTED_ROW_MESSAGE,
+              expect.anything(),
+            );
+          }));
+
+          it('should leave the row out of the results request until the fetch answers', fakeAsync(() => {
+            const fetchedRow$ = new Subject<Row | undefined>();
+            connectWithFetch({ selectedRowId: 'row-30' }, () => fetchedRow$);
+            tick();
+
+            expect(service.selectedRowIdForUnpinnedFetch()).toBeNull();
+
+            fetchedRow$.next(row('row-30'));
+
+            expect(service.selectedRowIdForUnpinnedFetch()).toBe('row-30');
+          }));
+
+          it('should not report the row missing while the fetch is pending', fakeAsync(() => {
+            const loggerErrorSpy = jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+            connectWithFetch({ selectedRowId: 'row-30' }, () => new Subject<Row | undefined>());
+
+            showResults(['row-1', 'row-2']);
+
+            expect(loggerErrorSpy).not.toHaveBeenCalledWith(
+              SELECTED_ROW_NOT_FOUND_MESSAGE,
+              expect.anything(),
+            );
+          }));
+
+          it('should not fetch a row the URL also pins', fakeAsync(() => {
+            const selectedRowFetch = jest.fn(() => of(row('row-2')));
+            connectWithFetch({ pinnedItems: ['row-2'], selectedRowId: 'row-2' }, selectedRowFetch);
+            tick();
+
+            expect(selectedRowFetch).not.toHaveBeenCalled();
+            expect(service.selectedRowId()).toBe('row-2');
+          }));
+
+          it('should select the first of the new results when the lookup misses before they land', fakeAsync(() => {
+            connectWithFetch({}, () => of(undefined));
+            showResults(['old-1', 'old-2']);
+            const newResults$ = new Subject<ComparisonToolFetchResult<Row>>();
+            service.fetchUnpinned(newResults$);
+
+            paramsSubject.next({ selectedRowId: 'row-30' });
+            tick();
+            newResults$.next({ data: rows('new-1', 'new-2'), totalCount: 2 });
+            newResults$.complete();
+            tick();
+
+            expect(service.selectedRowId()).toBe('new-1');
+          }));
+
+          // A lookup that records whether it was cancelled, the way an HTTP request is aborted
+          const trackedLookup = () => {
+            const lookups: { id: string; query: ComparisonToolQuery; cancelled: boolean }[] = [];
+            const fetch: SelectedRowFetch<Row> = (query, id) =>
+              new Observable<Row | undefined>(() => {
+                const lookup = { id, query, cancelled: false };
+                lookups.push(lookup);
+                return () => (lookup.cancelled = true);
+              });
+            return { fetch, lookups };
+          };
+
+          it('should cancel a lookup that a newer one supersedes', fakeAsync(() => {
+            const { fetch, lookups } = trackedLookup();
+            connectWithFetch({ selectedRowId: 'row-30' }, fetch);
+            tick();
+
+            paramsSubject.next({ selectedRowId: 'row-31' });
+            tick();
+
+            expect(lookups.map(({ id, cancelled }) => ({ id, cancelled }))).toEqual([
+              { id: 'row-30', cancelled: true },
+              { id: 'row-31', cancelled: false },
+            ]);
+          }));
+
+          it('should look the row up again under the new filters when they change while pending', fakeAsync(() => {
+            const { fetch, lookups } = trackedLookup();
+            connectWithFetch({ selectedRowId: 'row-30' }, fetch);
+            tick();
+            const [filter] = service.filters();
+            const newFilters = [
+              {
+                ...filter,
+                options: filter.options.map((option, i) => ({ ...option, selected: i === 0 })),
+              },
+            ];
+
+            service.updateQuery({ filters: newFilters });
+            tick();
+
+            expect(lookups).toHaveLength(2);
+            expect(lookups[0].cancelled).toBe(true);
+            expect(lookups[1].query.filters).toEqual(newFilters);
+          }));
+
+          it('should keep the pending lookup when only the sort or page changes', fakeAsync(() => {
+            const { fetch, lookups } = trackedLookup();
+            connectWithFetch({ selectedRowId: 'row-30' }, fetch);
+            tick();
+
+            service.setSort([{ field: 'name', order: -1 }]);
+            tick();
+            service.updateQuery({ pageNumber: 1 });
+            tick();
+
+            expect(lookups).toHaveLength(1);
+            expect(lookups[0].cancelled).toBe(false);
+          }));
+
+          it('should not look the row up again once the lookup has answered', fakeAsync(() => {
+            const selectedRowFetch = jest.fn(() => of(row('row-30')));
+            connectWithFetch({ selectedRowId: 'row-30' }, selectedRowFetch);
+            tick();
+
+            service.setSort([{ field: 'name', order: -1 }]);
+            tick();
+
+            expect(selectedRowFetch).toHaveBeenCalledTimes(1);
+          }));
+
+          it('should ignore an answer about a row that is no longer selected', fakeAsync(() => {
+            const fetchedRow$ = new Subject<Row | undefined>();
+            connectWithFetch({ selectedRowId: 'row-30' }, () => fetchedRow$);
+            showResults(['row-1', 'row-2']);
+            service.selectRow('row-2');
+
+            fetchedRow$.next(undefined);
+            tick();
+
+            expect(service.selectedRowId()).toBe('row-2');
+          }));
+        });
+
+        it('should ignore selected when row selection is off', fakeAsync(() => {
+          injectService();
+          connectService(mockComparisonToolDataConfig, {
+            initialParams: { selectedRowId: 'row-2' },
+          });
+
+          showResults(['row-1', 'row-2']);
+
+          expect(service.selectedRowId()).toBeNull();
+        }));
+
+        it('should remove selected from the URL when row selection is off', fakeAsync(() => {
+          injectService();
+          connectService(mockComparisonToolDataConfig, {
+            initialParams: { selectedRowId: 'row-2' },
+          });
+          Object.assign(mockActivatedRoute.snapshot?.queryParams ?? {}, {
+            [SELECTED_ROW_QUERY_PARAM_KEY]: 'row-2',
+          });
+
+          flushInitialUrlSync();
+
+          expect(lastSelectedParam()).toBeNull();
+        }));
+      });
+    });
+
     describe('pinned items sync', () => {
       it('should sync pinned items to URL', fakeAsync(() => {
         connectService();
@@ -3501,6 +4292,59 @@ describe('ComparisonToolService', () => {
         expect(loggerErrorSpy).toHaveBeenCalledWith(SELECTED_ROW_NOT_FOUND_MESSAGE, {
           data: { selectedRowId: unloadedRowId },
         });
+      });
+
+      // Loads the rows again the way a sort or filter does, so the table goes through loading
+      const refetchUnpinnedRows = (...ids: string[]) => {
+        const results$ = new Subject<ComparisonToolFetchResult<Row>>();
+        service.fetchUnpinned(results$);
+        TestBed.tick();
+        results$.next({ data: rows(...ids), totalCount: ids.length });
+        results$.complete();
+        TestBed.tick();
+      };
+
+      const missingRowReports = (spy: jest.SpyInstance) =>
+        spy.mock.calls.filter(([message]) => message === SELECTED_ROW_NOT_FOUND_MESSAGE);
+
+      it('reports a missing row once across fetches', () => {
+        const loggerErrorSpy = jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+        showUnpinnedRows('row-1');
+        service.selectRow('row-9');
+        TestBed.tick();
+
+        refetchUnpinnedRows('row-1');
+        refetchUnpinnedRows('row-1');
+
+        expect(missingRowReports(loggerErrorSpy)).toHaveLength(1);
+      });
+
+      it('reports another missing row', () => {
+        const loggerErrorSpy = jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+        showUnpinnedRows('row-1');
+        service.selectRow('row-9');
+        TestBed.tick();
+
+        service.selectRow('row-8');
+        TestBed.tick();
+
+        expect(loggerErrorSpy).toHaveBeenCalledWith(SELECTED_ROW_NOT_FOUND_MESSAGE, {
+          data: { selectedRowId: 'row-8' },
+        });
+      });
+
+      it('reports a missing row again once it is selected again after another row', () => {
+        const loggerErrorSpy = jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+        showUnpinnedRows('row-1');
+        service.selectRow('row-9');
+        TestBed.tick();
+
+        service.selectRow('row-1');
+        TestBed.tick();
+        service.selectRow('row-9');
+        TestBed.tick();
+
+        expect(missingRowReports(loggerErrorSpy)).toHaveLength(2);
       });
 
       it('reports no error when the selected row is loaded', () => {

@@ -59,6 +59,10 @@ export function isNotFoundError(error: unknown): boolean {
   return error instanceof HttpRequestError && error.status === HttpStatusCode.NotFound;
 }
 
+export function isBadRequestError(error: unknown): boolean {
+  return error instanceof HttpRequestError && error.status === HttpStatusCode.BadRequest;
+}
+
 /** A message suitable for showing to users for any caught error, e.g. in the error overlay. */
 export function getUserMessage(error: unknown): string {
   return error instanceof HttpRequestError ? error.userMessage : UNEXPECTED_ERROR_USER_MESSAGE;

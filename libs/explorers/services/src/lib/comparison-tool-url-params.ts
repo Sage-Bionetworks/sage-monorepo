@@ -2,6 +2,7 @@ import { Params } from '@angular/router';
 import {
   DEFAULT_SORT_ORDER,
   RESERVED_COMPARISON_TOOL_QUERY_PARAM_KEYS,
+  SELECTED_ROW_QUERY_PARAM_KEY,
 } from '@sagebionetworks/explorers/constants';
 import { ComparisonToolUrlParams, SortOrder } from '@sagebionetworks/explorers/models';
 import {
@@ -11,6 +12,17 @@ import {
 import { Logger } from '@sagebionetworks/web-shared/angular/logger';
 
 export const INVALID_SORT_ORDERS_MESSAGE = 'sort orders do not match sort fields';
+export const MULTIPLE_SELECTED_ROWS_MESSAGE = 'selected names more than one row';
+
+/**
+ * Whether reading the URL replaced or dropped part of a param, such as an unreadable sort order or
+ * extra selected rows. The state read from it then matches what the tool would write, so the URL has
+ * to be written back for it to show that state.
+ */
+export function hasParamsChangedOnRead(params: Params): boolean {
+  const { hasInvalidSortOrder, hasSeveralSelectedRows } = findMalformedParams(params);
+  return hasInvalidSortOrder || hasSeveralSelectedRows;
+}
 
 /**
  * Pass `logger` to report URL params the comparison tool never writes itself, such as sort orders
@@ -38,20 +50,31 @@ export function deserializeComparisonToolUrlParams(
     result.sortFields = sortFields;
   }
 
-  const { sortOrders, hasInvalidSortOrder } = parseSortOrdersParam(params['sortOrders']);
+  const { sortOrders } = parseSortOrdersParam(params['sortOrders']);
   if (sortOrders.length > 0) {
     result.sortOrders = sortOrders;
   }
 
-  // The tool writes one order per sort field, so an unreadable order or a count mismatch means the
-  // URL was edited or built elsewhere, and the sort it shows may not be the one intended.
-  const hasSortOrderCountMismatch = sortOrders.length !== sortFields.length;
+  const { hasInvalidSortOrder, hasSortOrderCountMismatch, hasSeveralSelectedRows } =
+    findMalformedParams(params);
   if (hasInvalidSortOrder || hasSortOrderCountMismatch) {
     logger?.warn(INVALID_SORT_ORDERS_MESSAGE, {
       sortFields: params['sortFields'] ?? null,
       sortOrders: params['sortOrders'] ?? null,
       hasInvalidSortOrder,
       hasSortOrderCountMismatch,
+    });
+  }
+
+  const selectedRowIds = parseCommaSeparatedQueryParam(params[SELECTED_ROW_QUERY_PARAM_KEY]);
+  if (selectedRowIds.length > 0) {
+    result.selectedRowId = selectedRowIds[0];
+  }
+
+  // Only the first of several selected rows is selected.
+  if (hasSeveralSelectedRows) {
+    logger?.warn(MULTIPLE_SELECTED_ROWS_MESSAGE, {
+      selected: params[SELECTED_ROW_QUERY_PARAM_KEY],
     });
   }
 
@@ -78,19 +101,36 @@ export function serializeComparisonToolUrlParams(
   serializeArrayParam(params, 'pinned', state.pinnedItems);
   serializeArrayParam(params, 'sortFields', state.sortFields);
   serializeNumberArrayParam(params, 'sortOrders', state.sortOrders);
+  serializeArrayParam(params, SELECTED_ROW_QUERY_PARAM_KEY, state.selectedRowId);
   serializeFilterSelections(params, state.filterSelections, currentQueryParams);
 
   return params;
 }
 
+// The tool writes one order per sort field and one selected row, so an unreadable order, a count
+// mismatch, or a list of selected rows means the URL was edited or built elsewhere.
+function findMalformedParams(params: Params) {
+  const sortFields = parseCommaSeparatedQueryParam(params['sortFields']);
+  const { sortOrders, hasInvalidSortOrder } = parseSortOrdersParam(params['sortOrders']);
+  return {
+    hasInvalidSortOrder,
+    hasSortOrderCountMismatch: sortOrders.length !== sortFields.length,
+    hasSeveralSelectedRows:
+      parseCommaSeparatedQueryParam(params[SELECTED_ROW_QUERY_PARAM_KEY]).length > 1,
+  };
+}
+
+// A single value, such as the selected row id, is written as a one-item list, and an empty one
+// removes the key like an empty list does.
 function serializeArrayParam(
   params: Params,
   key: string,
-  value: string[] | null | undefined,
+  value: string | string[] | null | undefined,
 ): void {
-  if (value && value.length > 0) {
-    params[key] = stringifyCommaSeparatedQueryParam(value);
-  } else if (value !== undefined) {
+  const values = typeof value === 'string' ? [value].filter(Boolean) : value;
+  if (values && values.length > 0) {
+    params[key] = stringifyCommaSeparatedQueryParam(values);
+  } else if (values !== undefined) {
     params[key] = null;
   }
 }

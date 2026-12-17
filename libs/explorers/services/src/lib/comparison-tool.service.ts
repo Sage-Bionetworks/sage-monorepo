@@ -38,14 +38,25 @@ import { isEqual, xor } from 'lodash';
 import { SortMeta } from 'primeng/api';
 import { TableLazyLoadEvent } from 'primeng/table';
 import type { Observable } from 'rxjs';
-import { catchError, combineLatest, EMPTY, finalize, map, of, Subject, switchMap } from 'rxjs';
+import {
+  catchError,
+  combineLatest,
+  defaultIfEmpty,
+  defer,
+  EMPTY,
+  finalize,
+  map,
+  of,
+  Subject,
+  switchMap,
+} from 'rxjs';
 import { VALID_PAGE_SIZES } from './app-storage.constants';
 import { AppStorageService } from './app-storage.service';
 import { ComparisonToolCoordinatorService } from './comparison-tool-coordinator.service';
 import { ComparisonToolHelperService } from './comparison-tool-helper.service';
 import { ComparisonToolUrlService } from './comparison-tool-url.service';
 import { ErrorOverlayService } from './error-overlay.service';
-import { HttpErrorReportLevelEnum, reportHttpError } from './http-request-error';
+import { HttpErrorReportLevelEnum, isBadRequestError, reportHttpError } from './http-request-error';
 import { LoggerService } from './logger.service';
 import { ToastNotificationService } from './toast-notification.service';
 
@@ -73,6 +84,11 @@ export const PINNED_FETCH_ERROR_MESSAGE = 'Error fetching pinned rows';
 export const PIN_ALL_ERROR_MESSAGE = 'Error pinning all matching rows';
 
 export const SELECTED_ROW_NOT_FOUND_MESSAGE = 'Selected row not found in the loaded rows';
+
+export const SELECTED_ROW_FETCH_ERROR_MESSAGE = 'Error fetching the selected row';
+
+export const UNMATCHED_URL_SELECTED_ROW_MESSAGE =
+  'URL selected row matches no row in the results; falling back to the first row.';
 
 export const ComparisonToolSentryTagEnum = {
   Page: 'comparison_tool.page',
@@ -146,6 +162,24 @@ export type PinAllFetch<T> = (
   remainingBudget: number,
   prebudgetedParentIds?: string[],
 ) => Observable<{ rows: T[]; totalElements: number }>;
+
+/**
+ * Fetches one row by its id, under the query's filters, for a selected row that isn't among the
+ * loaded rows, such as a URL's row on another page or a pin the pin limit cut. Emits undefined when
+ * no row in the results has that id.
+ */
+export type SelectedRowFetch<T> = (
+  query: ComparisonToolQuery,
+  rowId: string,
+) => Observable<T | undefined>;
+
+// How a lookup of the selected row ended. `failed` is a request that may succeed later, such as a
+// 503, so the row stays selected. A 400 means the id can't name a row, so it ends `invalid`.
+type SelectedRowLookupOutcome<T> =
+  | { kind: 'found'; row: T }
+  | { kind: 'missing' }
+  | { kind: 'invalid' }
+  | { kind: 'failed' };
 
 /** Core state management service for comparison tool pages. */
 @Injectable()
@@ -248,26 +282,49 @@ export class ComparisonToolService<T> {
   private readonly pendingUnpinnedFetchesSignal = signal(0);
   private readonly pendingPinnedFetchesSignal = signal(0);
   private readonly selectedRowIdSignal = signal<string | null>(null);
+  // The selected row while it's being fetched by id, to check that it's still in the results, or,
+  // once it's pinned during that fetch, until its pinned row lands.
+  private readonly pendingSelectedRowIdSignal = signal<string | null>(null);
+  private readonly fetchedSelectedRowSignal = signal<T | undefined>(undefined);
+  private readonly selectedRowLookup$ = new Subject<{
+    id: string | null;
+    query: ComparisonToolQuery;
+  }>();
   private readonly hoveredRowIdSignal = signal<string | null>(null);
-  // Keeps the last matching row while the selection stays put, since a sort or page change can move
-  // the selected row off the rows on screen without deselecting it.
+  // Falls back to the selected row fetched by id, and then to the last matching row, since a sort
+  // or page change can move the selected row off the rows on screen without deselecting it.
   private readonly selectedRowSignal = linkedSignal<
-    { selectedRowId: string | null; rows: T[] },
+    { selectedRowId: string | null; rows: T[]; fetchedRow: T | undefined },
     T | undefined
   >({
     source: () => ({
       selectedRowId: this.selectedRowIdSignal(),
       rows: [...this.pinnedDataSignal(), ...this.unpinnedDataSignal()],
+      fetchedRow: this.fetchedSelectedRowSignal(),
     }),
-    computation: ({ selectedRowId, rows }, previous) => {
+    computation: ({ selectedRowId, rows, fetchedRow }, previous) => {
       if (selectedRowId === null) return undefined;
-      const isSelected = (row: T) => this.rowId(row) === selectedRowId;
-      return (
-        rows.find(isSelected) ??
-        (previous?.value && isSelected(previous.value) ? previous.value : undefined)
-      );
+      const isSelected = (row: T | undefined): row is T =>
+        row !== undefined && this.rowId(row) === selectedRowId;
+      return [...rows, fetchedRow, previous?.value].find(isSelected);
     },
   });
+  // The pending row to look up. A row pinned while it's looked up, such as by Pin All, comes with the
+  // pinned fetch instead. It stays pending until its pinned row lands, so it isn't reported missing
+  // before then.
+  private readonly selectedRowLookupId = computed(() => {
+    const id = this.pendingSelectedRowIdSignal();
+    return id !== null && !this.isPinned(id) ? id : null;
+  });
+  // The parts of the query that can change whether a row is in the results. A page, sort, or pin
+  // change can't, so it doesn't send the lookup again.
+  private readonly selectedRowLookupScope = computed(
+    () => {
+      const { categories, filters, searchTerm } = this.querySignal();
+      return { categories, filters, searchTerm };
+    },
+    { equal: isEqual },
+  );
   private readonly isPinningAllSignal = signal(false);
   private readonly pinnedFetchFailedSignal = signal(false);
   private readonly unpinnedFetchFailedSignal = signal(false);
@@ -287,6 +344,7 @@ export class ComparisonToolService<T> {
 
   // Connect-Time Dependencies
   private pinAllFetch?: PinAllFetch<T>;
+  private selectedRowFetch?: SelectedRowFetch<T>;
   private initialSelection: string[] | undefined;
   private page: ComparisonToolPage | undefined;
 
@@ -297,6 +355,12 @@ export class ComparisonToolService<T> {
   // a view with different id keys, the URL keeps it until that view's pinned rows land (see
   // `resolveUrlSyncState`).
   private lastConsistentUrlState: ComparisonToolUrlParams | null = null;
+  // The missing selected row last reported, so a row that stays missing across fetches is reported
+  // once rather than after every fetch. Selecting another row resets it.
+  private lastReportedMissingRowId: string | null = null;
+  // The selected row whose lookup failed, such as on a 503. It isn't missing, so it isn't reported
+  // as missing; the next unpinned fetch says whether it's still in the results.
+  private failedLookupRowId: string | null = null;
 
   // Public Readonly Signals
   readonly viewConfig = this.viewConfigSignal.asReadonly();
@@ -317,7 +381,7 @@ export class ComparisonToolService<T> {
   readonly isFilterPanelOpen = this.isFilterPanelOpenSignal.asReadonly();
   readonly selectedRowId = this.selectedRowIdSignal.asReadonly();
   // The selected row, pinned or unpinned. Undefined when nothing is selected, or when the selected
-  // row was never among the loaded rows.
+  // row is neither among the loaded rows nor fetched by id.
   readonly selectedRow = this.selectedRowSignal.asReadonly();
   readonly hoveredRowId = this.hoveredRowIdSignal.asReadonly();
   readonly isPinningAll = this.isPinningAllSignal.asReadonly();
@@ -606,6 +670,24 @@ export class ComparisonToolService<T> {
       () => this.applyPinnedFetchFailure(),
     );
 
+    // switchMap cancels a lookup that a newer one supersedes, so only the latest answer applies, and
+    // a null id cancels the lookup in flight.
+    this.selectedRowLookup$
+      .pipe(
+        switchMap(({ id, query }) => (id === null ? EMPTY : this.lookUpSelectedRow(id, query))),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(({ id, outcome }) => this.applySelectedRowFetch(id, outcome));
+
+    // Asks again whenever the filters change while the row is pending, so a filter change in that
+    // window is answered under the new filters rather than by a lookup made under the old ones.
+    effect(() => {
+      const id = this.selectedRowLookupId();
+      this.selectedRowLookupScope();
+      const query = untracked(() => this.query());
+      this.selectedRowLookup$.next({ id, query });
+    });
+
     effect(() => {
       if (this.isLoadingTableData()) return;
       if (!this.viewConfig().rowSelectionEnabled) return;
@@ -616,6 +698,14 @@ export class ComparisonToolService<T> {
     effect(() => {
       const selectedRowId = this.selectedRowIdSignal();
       if (selectedRowId === null || this.selectedRowSignal()) return;
+      if (selectedRowId === this.pendingSelectedRowIdSignal()) return;
+      if (selectedRowId === this.failedLookupRowId) return;
+      // A pinned row isn't missing when the pinned fetch failed; the pinned fetch's error says so.
+      if (this.pinnedFetchFailed() && this.isPinned(selectedRowId)) return;
+      // A row a URL names, pinned or not, arrives with the table's first fetches.
+      if (!this.hasCompletedUnpinnedFetch() || this.isLoadingTableData()) return;
+      if (selectedRowId === this.lastReportedMissingRowId) return;
+      this.lastReportedMissingRowId = selectedRowId;
       this.logger.error(SELECTED_ROW_NOT_FOUND_MESSAGE, { data: { selectedRowId } });
     });
 
@@ -648,10 +738,12 @@ export class ComparisonToolService<T> {
     config$: Observable<ComparisonToolConfig[]>;
     queryParams$: Observable<ComparisonToolUrlParams>;
     pinAllFetch: PinAllFetch<T>;
+    selectedRowFetch?: SelectedRowFetch<T>;
     initialSelection?: string[];
   }): void {
     this.coordinatorService.setActive(this);
     this.pinAllFetch = options.pinAllFetch;
+    this.selectedRowFetch = options.selectedRowFetch;
     this.page = options.page;
 
     if (this.isInitialized()) {
@@ -1305,6 +1397,7 @@ export class ComparisonToolService<T> {
       ? this.keepRowsOfFirstParents(pinnedData, parentIdDataKey)
       : pinnedData.slice(0, pinLimit);
     this.setPinnedData(cappedData, identity);
+    this.clearPendingSelectedRowOnceLoaded(cappedData);
     const isTrimmed = cappedData.length < pinnedData.length;
     if (isTrimmed) {
       this.showPinLimitWarning(cappedData.length);
@@ -1319,7 +1412,21 @@ export class ComparisonToolService<T> {
     }
     if (isTrimmed || (confirmsUrlPins && this.hasUnmatchedPins(cappedData))) {
       this.setPinnedItems(this.extractRowIds(cappedData), cappedData);
+      // Right away, so the not-found check never runs before the lookup starts.
+      this.lookUpMissingSelectedRow();
     }
+  }
+
+  // A row pinned while it was looked up, such as by Pin All, has loaded, so it's no longer pending.
+  // Read untracked, since an empty pinned fetch lands inside the effect of the component that sent it.
+  private clearPendingSelectedRowOnceLoaded(pinnedRows: T[]): void {
+    untracked(() => {
+      const pendingId = this.pendingSelectedRowIdSignal();
+      if (pendingId === null || !this.isPinned(pendingId)) return;
+      if (this.extractRowIds(pinnedRows).includes(pendingId)) {
+        this.pendingSelectedRowIdSignal.set(null);
+      }
+    });
   }
 
   // Whether any cached pin has no row among `rows`. Compared as a set, since the rows come back in
@@ -1418,28 +1525,122 @@ export class ComparisonToolService<T> {
   private autoSelectFirstRow(): void {
     const unpinned = this.unpinnedDataSignal();
     if (unpinned.length > 0) {
-      this.selectedRowIdSignal.set(this.rowId(unpinned[0]));
+      this.setSelectedRowId(this.rowId(unpinned[0]));
     }
   }
 
   selectRow(id: string): void {
     if (!this.viewConfig().rowSelectionEnabled) return;
     if (this.selectedRowIdSignal() === id) return;
-    this.selectedRowIdSignal.set(id);
+    this.setSelectedRowId(id);
+  }
+
+  // Every selection change goes through here, so a lookup stops once its row is no longer selected.
+  // Read untracked, since a fetch that answers right away calls it inside its caller's effect.
+  private setSelectedRowId(id: string | null): void {
+    untracked(() => {
+      this.selectedRowIdSignal.set(id);
+      if (this.pendingSelectedRowIdSignal() !== id) {
+        this.pendingSelectedRowIdSignal.set(null);
+      }
+      if (this.failedLookupRowId !== id) {
+        this.failedLookupRowId = null;
+      }
+      if (this.lastReportedMissingRowId !== id) {
+        this.lastReportedMissingRowId = null;
+      }
+      const fetchedRow = this.fetchedSelectedRowSignal();
+      if (fetchedRow !== undefined && this.rowId(fetchedRow) !== id) {
+        this.fetchedSelectedRowSignal.set(undefined);
+      }
+    });
   }
 
   /**
    * The selected row to send with the unpinned fetch as `selectedRowId`, so the response can say
-   * whether it's still anywhere in the results. Null when nothing is selected or the selected row is
-   * pinned, since the request leaves pins out and would answer false for it.
+   * whether it's still anywhere in the results. Null when nothing is selected, when the selected row
+   * is pinned, since the request leaves pins out and would answer false for it, or while it's being
+   * fetched by id, since that lookup answers for it.
    *
    * Read untracked, so selecting a row doesn't refetch the table that builds its request from this.
    */
   selectedRowIdForUnpinnedFetch(): string | null {
     return untracked(() => {
       const selectedId = this.selectedRowIdSignal();
-      return selectedId !== null && !this.isPinned(selectedId) ? selectedId : null;
+      const isPending = selectedId === this.pendingSelectedRowIdSignal();
+      return selectedId !== null && !this.isPinned(selectedId) && !isPending ? selectedId : null;
     });
+  }
+
+  /**
+   * Selects the row a URL names. A pinned row comes with the pinned fetch, or, when the pinned rows
+   * drop its pin, such as when the pin limit trims it, is fetched by id. Any other row may be on
+   * another page, or no longer in the results, so it's fetched by id when the CT can, and falls back
+   * to the first row when it isn't found. A lookup that fails, such as on a 503, leaves it selected,
+   * so the next unpinned fetch can look it up again. Without a fetch, the unpinned fetch's selected
+   * row lookup checks it.
+   */
+  private selectRowFromUrl(id: string | null): void {
+    this.setSelectedRowId(id);
+    if (id === null || this.isPinned(id) || !this.selectedRowFetch) return;
+
+    this.pendingSelectedRowIdSignal.set(id);
+  }
+
+  // Fetches the selected row by id, when the CT can, if it's neither loaded nor fetched.
+  private lookUpMissingSelectedRow(): void {
+    const selectedId = this.selectedRowIdSignal();
+    if (selectedId === null || this.selectedRowSignal() || !this.selectedRowFetch) return;
+
+    this.pendingSelectedRowIdSignal.set(selectedId);
+  }
+
+  private lookUpSelectedRow(
+    id: string,
+    query: ComparisonToolQuery,
+  ): Observable<{ id: string; outcome: SelectedRowLookupOutcome<T> }> {
+    // Deferred, so a fetch that throws ends this lookup as failed rather than the lookup stream.
+    return defer(() => this.selectedRowFetch?.(query, id) ?? EMPTY).pipe(
+      defaultIfEmpty(undefined),
+      map(
+        (row): SelectedRowLookupOutcome<T> => (row ? { kind: 'found', row } : { kind: 'missing' }),
+      ),
+      catchError((error) => {
+        reportHttpError(this.logger, SELECTED_ROW_FETCH_ERROR_MESSAGE, {
+          error,
+          level: HttpErrorReportLevelEnum.Warn,
+          tags: this.failureTags(),
+        });
+        return of<SelectedRowLookupOutcome<T>>({
+          kind: isBadRequestError(error) ? 'invalid' : 'failed',
+        });
+      }),
+      map((outcome) => ({ id, outcome })),
+    );
+  }
+
+  // An answer about a row that's no longer selected, after a click or another URL change, is ignored.
+  private applySelectedRowFetch(id: string, outcome: SelectedRowLookupOutcome<T>): void {
+    if (this.pendingSelectedRowIdSignal() === id) {
+      this.pendingSelectedRowIdSignal.set(null);
+    }
+    if (this.selectedRowIdSignal() !== id) return;
+
+    if (outcome.kind === 'found') {
+      this.fetchedSelectedRowSignal.set(outcome.row);
+      this.setSelectedRowId(this.rowId(outcome.row));
+      return;
+    }
+    if (outcome.kind === 'failed') {
+      this.failedLookupRowId = id;
+      return;
+    }
+    if (outcome.kind === 'missing') {
+      this.logger.warn(UNMATCHED_URL_SELECTED_ROW_MESSAGE, { selectedRowId: id });
+    }
+    // The auto-select effect picks the first row once the table isn't loading, so a URL change that
+    // also changes the filters selects the first of the new results, not the old ones on screen.
+    this.setSelectedRowId(null);
   }
 
   setHoveredRowId(id: string | null): void {
@@ -1448,18 +1649,25 @@ export class ComparisonToolService<T> {
   }
 
   /**
-   * Acts on the unpinned fetch's answer about the selected row. If it isn't in the results, keeps a
-   * pinned selection, otherwise selects the first unpinned row, or nothing when there is none.
+   * Acts on the unpinned fetch's answer about the selected row. If it's in the results but not
+   * loaded, such as after a failed lookup, it's fetched by id when the CT can. If it isn't in the
+   * results, keeps a pinned selection, otherwise selects the first unpinned row, or nothing when
+   * there is none.
    */
   private notifySelectedRowValidity(isInResults: boolean): void {
     if (!this.viewConfig().rowSelectionEnabled) return;
-    if (isInResults) return;
+
+    if (isInResults) {
+      this.lookUpMissingSelectedRow();
+      return;
+    }
 
     const selectedId = this.selectedRowIdSignal();
+
     // The pins, not the pinned rows: an unpin's rows can arrive after the results that drop it.
     if (selectedId !== null && this.isPinned(selectedId)) return;
 
-    this.selectedRowIdSignal.set(null);
+    this.setSelectedRowId(null);
     this.autoSelectFirstRow();
   }
 
@@ -1786,8 +1994,9 @@ export class ComparisonToolService<T> {
       return;
     }
 
-    // A marked link replaces the whole query string, so its missing pins and filters are not a
-    // request to clear them. It is handled like a dropdown change, then the full state is written back.
+    // A marked link replaces the whole query string, so its missing pins, filters and selected row
+    // are not a request to clear them. It is handled like a dropdown change, then the full state is
+    // written back.
     if (!options.isFirstLoad && this.urlService.isKeepStateNavigation()) {
       this.applyKeepStateLinkCategories(params.categories);
       this.scheduleUrlSyncFromCurrentState();
@@ -1827,7 +2036,8 @@ export class ComparisonToolService<T> {
     }
 
     // Apply all batched changes in a single update
-    if (Object.keys(queryUpdates).length > 0) {
+    const hasQueryUpdates = Object.keys(queryUpdates).length > 0;
+    if (hasQueryUpdates) {
       this.updateQuery(queryUpdates);
     }
 
@@ -1840,7 +2050,16 @@ export class ComparisonToolService<T> {
       this.hasUnconfirmedUrlPins = true;
     }
 
-    if (!options.isFirstLoad) {
+    const resolvedSelectedRowId = this.resolveSelectedRowIdFromUrl(params.selectedRowId);
+    if (resolvedSelectedRowId !== undefined) {
+      this.selectRowFromUrl(resolvedSelectedRowId);
+    }
+
+    // A URL that changes nothing is an echo of the last write, so any difference from the cache is
+    // a change made since, which the next sync still has to write.
+    const appliedFromUrl =
+      hasQueryUpdates || resolvedPinnedItems !== null || resolvedSelectedRowId !== undefined;
+    if (!options.isFirstLoad && appliedFromUrl) {
       this.updateSyncedStateCache();
     }
   }
@@ -1942,6 +2161,27 @@ export class ComparisonToolService<T> {
     return pinnedItems.length > 0 ? Array.from(new Set(pinnedItems)) : [];
   }
 
+  /**
+   * Resolves the selected row from URL params.
+   * Returns the row id to select, null to clear the selection, or undefined to leave it as it is.
+   *
+   * Logic:
+   * - If the URL's row matches what we last synced, this is a self-triggered change - skip update
+   * - If it differs, this is an external change (user edited URL, link navigation) - select the
+   *   URL's row, or clear the selection when the URL has none, so the first row is selected
+   */
+  private resolveSelectedRowIdFromUrl(
+    urlSelectedRowId: string | null | undefined,
+  ): string | null | undefined {
+    if (!this.viewConfigSignal().rowSelectionEnabled) {
+      return undefined;
+    }
+
+    const selectedRowId = urlSelectedRowId ?? null;
+    const lastSyncedSelectedRowId = this.lastSyncedUrlParamsState?.selectedRowId ?? null;
+    return selectedRowId === lastSyncedSelectedRowId ? undefined : selectedRowId;
+  }
+
   private syncStateToUrl(state: ComparisonToolUrlParams): void {
     if (isEqual(this.lastSyncedUrlParamsState, state)) {
       return;
@@ -1956,12 +2196,14 @@ export class ComparisonToolService<T> {
     visiblePinIds: string[];
     multiSortMeta: SortMeta[];
     selectedFilters: Record<string, string[]>;
+    selectedRowId: string | null;
   }): ComparisonToolUrlParams {
     const pinned = options.visiblePinIds;
     const { sortFields, sortOrders } = this.convertSortMetaToArrays(options.multiSortMeta);
     const defaultSort = this.viewConfigSignal().defaultSort;
     const isDefaultSort = defaultSort && isEqual(options.multiSortMeta, defaultSort as SortMeta[]);
     const hasFilters = Object.keys(options.selectedFilters).length > 0;
+    const isRowSelectionEnabled = this.viewConfigSignal().rowSelectionEnabled;
 
     return {
       pinnedItems: pinned.length ? pinned : null,
@@ -1969,6 +2211,7 @@ export class ComparisonToolService<T> {
       sortFields: !isDefaultSort && sortFields.length ? sortFields : null,
       sortOrders: !isDefaultSort && sortOrders.length ? sortOrders : null,
       filterSelections: hasFilters ? options.selectedFilters : null,
+      selectedRowId: isRowSelectionEnabled ? options.selectedRowId : null,
     };
   }
 
@@ -1993,6 +2236,7 @@ export class ComparisonToolService<T> {
       visiblePinIds: this.visiblePinIds(),
       multiSortMeta: this.multiSortMeta(),
       selectedFilters: this.selectedFilters(),
+      selectedRowId: this.selectedRowIdSignal(),
     });
     return this.lastConsistentUrlState;
   }

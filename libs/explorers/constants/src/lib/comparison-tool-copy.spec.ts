@@ -606,6 +606,12 @@ describe('comparison tool copy', () => {
         "Copy the URL to capture the table's current filtering, sorting, and pinned children",
       );
     });
+
+    it('should name the row selection when rows can be selected', () => {
+      expect(getShareUrlTooltip({ ...NO_NOUNS, rowSelectionEnabled: true })).toBe(
+        "Copy the URL to capture the table's current row selection, filtering, sorting, and pinned results",
+      );
+    });
   });
 
   describe('getPinnedResultsControlsCopy', () => {

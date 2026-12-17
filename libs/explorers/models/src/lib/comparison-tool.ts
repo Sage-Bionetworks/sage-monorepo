@@ -245,6 +245,7 @@ export interface ComparisonToolUrlParams {
   sortFields?: string[] | null;
   sortOrders?: SortOrder[] | null;
   filterSelections?: Record<string, string[]> | null;
+  selectedRowId?: string | null;
 }
 
 export interface PaginationParams {

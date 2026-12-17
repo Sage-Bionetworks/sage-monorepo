@@ -14,6 +14,7 @@ export * from './lib/copy-url.service';
 export * from './lib/explorers-app-config.service';
 export * from './lib/explorers-app-initializer';
 export * from './lib/explorers-error-handler';
+export * from './lib/explorers-router-scrolling';
 export * from './lib/helper.service';
 export * from './lib/http-request-error';
 export * from './lib/legacy-comparison-tool-url.guard';

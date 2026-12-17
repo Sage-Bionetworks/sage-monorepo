@@ -22,6 +22,7 @@ import {
   initializeExplorersApp,
   LoggerService,
   provideExplorersConfig,
+  provideExplorersRouterScrolling,
 } from '@sagebionetworks/explorers/services';
 import { provideLogger } from '@sagebionetworks/web-shared/angular/logger';
 import { httpErrorInterceptor } from '@sagebionetworks/explorers/util';
@@ -75,9 +76,10 @@ export const appConfig: ApplicationConfig = {
       routes,
       withComponentInputBinding(),
       withInMemoryScrolling({
-        scrollPositionRestoration: 'enabled',
+        scrollPositionRestoration: 'disabled',
       }),
     ),
+    provideExplorersRouterScrolling(),
     { provide: UrlSerializer, useClass: CustomUrlSerializer },
     provideLogger(LoggerService),
     MessageService,

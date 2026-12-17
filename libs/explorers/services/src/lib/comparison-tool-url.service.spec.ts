@@ -1,6 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Params, Router } from '@angular/router';
-import { DEFAULT_SORT_ORDER } from '@sagebionetworks/explorers/constants';
+import {
+  DEFAULT_SORT_ORDER,
+  SELECTED_ROW_QUERY_PARAM_KEY,
+} from '@sagebionetworks/explorers/constants';
 import { BehaviorSubject, firstValueFrom } from 'rxjs';
 import { INVALID_SORT_ORDERS_MESSAGE } from './comparison-tool-url-params';
 import { ComparisonToolUrlService } from './comparison-tool-url.service';
@@ -109,6 +112,48 @@ describe('ComparisonToolUrlService', () => {
     service.syncToUrl({ pinnedItems: ['id1', 'id2'] });
 
     expect(mockRouter.navigate).not.toHaveBeenCalled();
+  });
+
+  describe('selected row', () => {
+    it('should navigate when only the selected row differs from the URL', () => {
+      mockActivatedRoute.snapshot = {
+        queryParams: { [SELECTED_ROW_QUERY_PARAM_KEY]: 'row1' },
+      } as any;
+
+      service.syncToUrl({ selectedRowId: 'row2' });
+
+      expect(mockRouter.navigate).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({
+          queryParams: expect.objectContaining({ [SELECTED_ROW_QUERY_PARAM_KEY]: 'row2' }),
+        }),
+      );
+    });
+
+    it('should skip navigation when the selected row matches the URL', () => {
+      mockActivatedRoute.snapshot = {
+        queryParams: { [SELECTED_ROW_QUERY_PARAM_KEY]: 'row1' },
+      } as any;
+
+      service.syncToUrl({ selectedRowId: 'row1' });
+
+      expect(mockRouter.navigate).not.toHaveBeenCalled();
+    });
+
+    it('should write the selected row alone when the URL names several', () => {
+      mockActivatedRoute.snapshot = {
+        queryParams: { [SELECTED_ROW_QUERY_PARAM_KEY]: 'row1,row2' },
+      } as any;
+
+      service.syncToUrl({ selectedRowId: 'row1' });
+
+      expect(mockRouter.navigate).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({
+          queryParams: expect.objectContaining({ [SELECTED_ROW_QUERY_PARAM_KEY]: 'row1' }),
+        }),
+      );
+    });
   });
 
   describe('categories', () => {
@@ -332,6 +377,22 @@ describe('ComparisonToolUrlService', () => {
           hasSortOrderCountMismatch: false,
         });
         expect(warn.mock.contexts[0]).toMatchObject({ source: 'ComparisonToolUrlService' });
+      });
+
+      it('should write the sort state back when the URL has an invalid sort order', () => {
+        mockActivatedRoute.snapshot = { queryParams: urlWithInvalidSortOrder } as any;
+
+        service.syncToUrl({
+          sortFields: ['gene_symbol', 'model'],
+          sortOrders: [DEFAULT_SORT_ORDER, -1],
+        });
+
+        expect(mockRouter.navigate).toHaveBeenCalledWith(
+          [],
+          expect.objectContaining({
+            queryParams: expect.objectContaining({ sortOrders: `${DEFAULT_SORT_ORDER},-1` }),
+          }),
+        );
       });
 
       it('should not warn when the app writes its sort state while the URL has an invalid sort order', () => {

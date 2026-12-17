@@ -3,6 +3,7 @@ import {
   DEFAULT_PAGE_SIZE,
   MAX_PIN_LIMIT,
   RESERVED_COMPARISON_TOOL_QUERY_PARAM_KEYS,
+  SELECTED_ROW_QUERY_PARAM_KEY,
 } from '@sagebionetworks/explorers/constants';
 import { ComparisonToolConfigColumnTypeEnum } from '@sagebionetworks/explorers/models';
 import {
@@ -75,6 +76,9 @@ export const getSortFieldsQueryParams = (url: string): string[] =>
 
 export const getSortOrdersQueryParams = (url: string): number[] =>
   getQueryParamValues(url, 'sortOrders').map((v) => parseInt(v, 10));
+
+export const getSelectedRowQueryParam = (url: string): string | undefined =>
+  getQueryParamValues(url, SELECTED_ROW_QUERY_PARAM_KEY).at(0);
 
 export const getFiltersQueryParams = (url: string): Record<string, string[]> => {
   const filters: Record<string, string[]> = {};
