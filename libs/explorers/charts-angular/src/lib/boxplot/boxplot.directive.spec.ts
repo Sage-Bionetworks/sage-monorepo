@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import {
+  BoxplotChart,
   BoxplotProps,
   dynamicBoxplotPoints,
   staticBoxplotPoints,
@@ -33,6 +34,7 @@ const renderTestComponent = async (props: BoxplotProps) => {
       [laneBackgroundColors]="laneBackgroundColors"
       [showAxisTicks]="showAxisTicks"
       [boxplotBoxStyle]="boxplotBoxStyle"
+      [maxBoxWidth]="maxBoxWidth"
       [axisTickLabelStyle]="axisTickLabelStyle"
       [axisLineStyle]="axisLineStyle"
     ></div>`,
@@ -58,6 +60,7 @@ const renderTestComponent = async (props: BoxplotProps) => {
     laneBackgroundColors = props.laneBackgroundColors;
     showAxisTicks = props.showAxisTicks;
     boxplotBoxStyle = props.boxplotBoxStyle;
+    maxBoxWidth = props.maxBoxWidth;
     axisTickLabelStyle = props.axisTickLabelStyle;
     axisLineStyle = props.axisLineStyle;
   }
@@ -94,5 +97,17 @@ describe('BoxplotDirective', () => {
         /The 0 series is a Boxplot.The data is as follows: the data for 0 is 0, NaN, NaN, NaN, NaN, NaN, the data for 1 is 1, 317, 604.5, 729, 830.25, 877, the data for 2 is 2, 407, 540.25, 570, 754.25, 919, the data for 3 is 3, 336, 461, 611, 798.5, 982./i,
       ),
     ).toBeVisible();
+  });
+
+  it('passes maxBoxWidth to the chart', async () => {
+    const setOptionsSpy = jest.spyOn(BoxplotChart.prototype, 'setOptions');
+    const maxBoxWidth = 53;
+    await renderTestComponent({
+      points: staticBoxplotPoints,
+      summaries: staticBoxplotSummaries,
+      maxBoxWidth,
+    });
+    expect(setOptionsSpy).toHaveBeenCalledWith(expect.objectContaining({ maxBoxWidth }));
+    setOptionsSpy.mockRestore();
   });
 });

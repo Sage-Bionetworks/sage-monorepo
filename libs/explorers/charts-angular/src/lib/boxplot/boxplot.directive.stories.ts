@@ -19,7 +19,7 @@ const meta: Meta<BoxplotDirective> = {
   },
   render: (args: BoxplotProps) => ({
     props: args,
-    template: `<div sageBoxplot [points]="points" [summaries]="summaries" [title]="title" [xAxisTitle]="xAxisTitle" [xAxisLabelFormatter]="xAxisLabelFormatter" [xAxisCategories]="xAxisCategories" [yAxisTitle]="yAxisTitle" [yAxisMin]="yAxisMin" [yAxisMax]="yAxisMax" [capPointsAboveYAxisMax]="capPointsAboveYAxisMax" [xAxisLabelTooltipFormatter]="xAxisLabelTooltipFormatter" [pointTooltipFormatter]="pointTooltipFormatter" [pointCategoryColors]="pointCategoryColors" [pointCategoryShapes]="pointCategoryShapes" [showLegend]="showLegend" [pointOpacity]="pointOpacity" [noDataStyle]="noDataStyle" [chartStyle]="chartStyle" [laneBackgroundColors]="laneBackgroundColors" [showAxisTicks]="showAxisTicks" [boxplotBoxStyle]="boxplotBoxStyle" [axisTickLabelStyle]="axisTickLabelStyle" [axisLineStyle]="axisLineStyle" [tooltipStyle]="tooltipStyle" [plotAreaMargins]="plotAreaMargins"></div>`,
+    template: `<div sageBoxplot [points]="points" [summaries]="summaries" [title]="title" [xAxisTitle]="xAxisTitle" [xAxisLabelFormatter]="xAxisLabelFormatter" [xAxisCategories]="xAxisCategories" [yAxisTitle]="yAxisTitle" [yAxisMin]="yAxisMin" [yAxisMax]="yAxisMax" [capPointsAboveYAxisMax]="capPointsAboveYAxisMax" [xAxisLabelTooltipFormatter]="xAxisLabelTooltipFormatter" [pointTooltipFormatter]="pointTooltipFormatter" [pointCategoryColors]="pointCategoryColors" [pointCategoryShapes]="pointCategoryShapes" [showLegend]="showLegend" [pointOpacity]="pointOpacity" [noDataStyle]="noDataStyle" [chartStyle]="chartStyle" [laneBackgroundColors]="laneBackgroundColors" [showAxisTicks]="showAxisTicks" [boxplotBoxStyle]="boxplotBoxStyle" [maxBoxWidth]="maxBoxWidth" [axisTickLabelStyle]="axisTickLabelStyle" [axisLineStyle]="axisLineStyle" [tooltipStyle]="tooltipStyle" [plotAreaMargins]="plotAreaMargins"></div>`,
   }),
 };
 export default meta;
@@ -111,5 +111,12 @@ export const Styled: Story = {
     axisLineStyle: { width: 1, color: '#000' },
     tooltipStyle: { backgroundColor: '#22252A' },
     plotAreaMargins: { top: 8, right: 0, bottom: 24, left: 32 },
+  },
+};
+
+export const MaxBoxWidth: Story = {
+  args: {
+    ...Styled.args,
+    maxBoxWidth: 40,
   },
 };
