@@ -135,14 +135,19 @@ jobs:
       # `secrets: inherit`) so only this one secret is exposed to the reusable workflow.
       - name: Configure the Explorer data loader for CI
         if: ${{ steps.explorer_affected.outputs.affected == 'true' }}
+        env:
+          ENV_FILENAME: apps/${{ inputs.explorer }}/data/.env
+          SYNAPSE_AUTH_TOKEN: ${{ secrets.SYNAPSE_AUTH_TOKEN }}
         run: |
-          env_filename="apps/${{ inputs.explorer }}/data/.env"
-          if [ -f "$env_filename" ]; then
-            sed -i "s/^SYNAPSE_AUTH_TOKEN=.*/SYNAPSE_AUTH_TOKEN=\"${{ secrets.SYNAPSE_AUTH_TOKEN }}\"/" "${env_filename}"
+          if [ -f "${ENV_FILENAME}" ]; then
+            # awk reads the token from the environment, so characters like / and & need no escaping
+            awk '/^SYNAPSE_AUTH_TOKEN=/ { print "SYNAPSE_AUTH_TOKEN=\"" ENVIRON["SYNAPSE_AUTH_TOKEN"] "\""; next } { print }' \
+              "${ENV_FILENAME}" > "${ENV_FILENAME}.tmp"
+            mv "${ENV_FILENAME}.tmp" "${ENV_FILENAME}"
             # e2e tests don't need team images, and downloading them timed out CI (AG-1800)
-            sed -i 's/^LOAD_TEAM_IMAGES=.*/LOAD_TEAM_IMAGES="false"/' "${env_filename}"
+            sed -i 's/^LOAD_TEAM_IMAGES=.*/LOAD_TEAM_IMAGES="false"/' "${ENV_FILENAME}"
           else
-            echo "${env_filename} not found for ${{ inputs.explorer }}. Skipping data loader configuration."
+            echo "${ENV_FILENAME} not found. Skipping data loader configuration."
           fi
 
       - name: Start Explorer
