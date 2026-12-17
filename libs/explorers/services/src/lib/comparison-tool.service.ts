@@ -163,16 +163,17 @@ export type PinAllFetch<T> = (
 ) => Observable<{ rows: T[]; totalElements: number }>;
 
 /**
- * Fetches one row by its id, under the query's filters, for a selected row a URL names that may be
- * on another page. Emits undefined when no row in the results has that id.
+ * Fetches one row by its id, under the query's filters, for a selected row that isn't among the
+ * loaded rows, such as a URL's row on another page or a pin the pin limit cut. Emits undefined when
+ * no row in the results has that id.
  */
 export type SelectedRowFetch<T> = (
   query: ComparisonToolQuery,
   rowId: string,
 ) => Observable<T | undefined>;
 
-// How a lookup of a URL's row ended. `failed` is a request that may succeed later, such as a 503,
-// so the row stays selected. A 400 means the id can't name a row, so it ends `invalid`.
+// How a lookup of the selected row ended. `failed` is a request that may succeed later, such as a
+// 503, so the row stays selected. A 400 means the id can't name a row, so it ends `invalid`.
 type SelectedRowLookupOutcome<T> =
   | { kind: 'found'; row: T }
   | { kind: 'missing' }
@@ -280,7 +281,7 @@ export class ComparisonToolService<T> {
   private readonly pendingUnpinnedFetchesSignal = signal(0);
   private readonly pendingPinnedFetchesSignal = signal(0);
   private readonly selectedRowIdSignal = signal<string | null>(null);
-  // A selected row a URL named, while it's being fetched to check that it's still in the results.
+  // The selected row while it's being fetched by id, to check that it's still in the results.
   private readonly pendingSelectedRowIdSignal = signal<string | null>(null);
   private readonly fetchedSelectedRowSignal = signal<T | undefined>(undefined);
   private readonly selectedRowLookup$ = new Subject<{
@@ -288,7 +289,7 @@ export class ComparisonToolService<T> {
     query: ComparisonToolQuery;
   }>();
   private readonly hoveredRowIdSignal = signal<string | null>(null);
-  // Falls back to the row a URL named, fetched by id, and then to the last matching row, since a sort
+  // Falls back to the selected row fetched by id, and then to the last matching row, since a sort
   // or page change can move the selected row off the rows on screen without deselecting it.
   private readonly selectedRowSignal = linkedSignal<
     { selectedRowId: string | null; rows: T[]; fetchedRow: T | undefined },
@@ -1517,8 +1518,8 @@ export class ComparisonToolService<T> {
   /**
    * The selected row to send with the unpinned fetch as `selectedRowId`, so the response can say
    * whether it's still anywhere in the results. Null when nothing is selected, when the selected row
-   * is pinned, since the request leaves pins out and would answer false for it, or while the URL's
-   * row is being fetched, since that lookup answers for it.
+   * is pinned, since the request leaves pins out and would answer false for it, or while it's being
+   * fetched by id, since that lookup answers for it.
    *
    * Read untracked, so selecting a row doesn't refetch the table that builds its request from this.
    */
@@ -1951,8 +1952,9 @@ export class ComparisonToolService<T> {
       return;
     }
 
-    // A marked link replaces the whole query string, so its missing pins and filters are not a
-    // request to clear them. It is handled like a dropdown change, then the full state is written back.
+    // A marked link replaces the whole query string, so its missing pins, filters and selected row
+    // are not a request to clear them. It is handled like a dropdown change, then the full state is
+    // written back.
     if (!options.isFirstLoad && this.urlService.isKeepStateNavigation()) {
       this.applyKeepStateLinkCategories(params.categories);
       this.scheduleUrlSyncFromCurrentState();
