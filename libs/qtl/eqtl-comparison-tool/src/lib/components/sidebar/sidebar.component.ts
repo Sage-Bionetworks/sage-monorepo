@@ -1,11 +1,15 @@
 import { Component, computed, ElementRef, inject, signal, viewChildren } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { renderChartCanvas } from '@sagebionetworks/explorers/charts';
 import {
+  HelperService,
   HttpErrorReportLevelEnum,
   LoggerService,
   PlatformService,
   reportHttpError,
 } from '@sagebionetworks/explorers/services';
+import { DownloadDomImageComponent, FILE_TYPE_PNG } from '@sagebionetworks/explorers/ui';
+import { DomCaptureOptions } from '@sagebionetworks/explorers/util';
 import {
   Eqtl,
   EqtlPhenotype,
@@ -55,6 +59,13 @@ const UNKNOWN_CELL_CLASS_ID_MESSAGE = 'Unknown cell class ID';
 const UNKNOWN_CELL_SUBCLASS_ID_MESSAGE = 'Unknown cell subclass ID';
 export const EQTL_PHENOTYPE_ERROR_MESSAGE = 'Error loading eQTL phenotype data';
 export const SIDEBAR_NO_DATA_MESSAGE = 'No data available';
+export const SIDEBAR_DOWNLOAD_BUTTON_LABEL = 'Download Selected Variant';
+export const SIDEBAR_IMAGE_CAPTURE_OPTIONS: Readonly<DomCaptureOptions> = {
+  pixelRatio: 4,
+  transparentBackground: true,
+  embedFonts: true,
+  renderCanvas: renderChartCanvas,
+};
 
 interface SelectedEqtlView {
   variant: string;
@@ -63,6 +74,7 @@ interface SelectedEqtlView {
   cellClassBackgroundColor: string;
   cellSubclass: ResolvedCellSubclass;
   impactDetails: ImpactDetails;
+  downloadFilename: string;
 }
 
 interface ImpactPlotData {
@@ -89,6 +101,7 @@ function toEqtlPhenotypeQuery(eqtl: Eqtl): EqtlPhenotypeQuery {
 @Component({
   selector: 'qtl-eqtl-comparison-tool-sidebar',
   imports: [
+    DownloadDomImageComponent,
     ImpactBoxplotComponent,
     ImpactDetailsComponent,
     ImpactForestPlotComponent,
@@ -100,12 +113,16 @@ function toEqtlPhenotypeQuery(eqtl: Eqtl): EqtlPhenotypeQuery {
 })
 export class SidebarComponent {
   private readonly logger = inject(LoggerService).forSource('SidebarComponent');
+  private readonly helperService = inject(HelperService);
   private readonly platformService = inject(PlatformService);
   private readonly eqtlPhenotypeService = inject(EqtlPhenotypeService);
   private readonly comparisonToolService = inject(EqtlComparisonToolService);
 
   protected readonly chicletListAriaLabel = SIDEBAR_CHICLET_LIST_ARIA_LABEL;
   protected readonly noDataMessage = SIDEBAR_NO_DATA_MESSAGE;
+  protected readonly downloadButtonLabel = SIDEBAR_DOWNLOAD_BUTTON_LABEL;
+  protected readonly downloadFileType = FILE_TYPE_PNG;
+  protected readonly imageCaptureOptions = SIDEBAR_IMAGE_CAPTURE_OPTIONS;
 
   private readonly selectedEqtl = this.comparisonToolService.selectedRow;
 
@@ -125,6 +142,13 @@ export class SidebarComponent {
       return undefined;
     }
     return loaded.plotData;
+  });
+
+  protected readonly hasImpactPlotData = computed(() => {
+    const plotData = this.impactPlotData();
+    return (
+      !!plotData && (plotData.expressionSummaries.length > 0 || plotData.effectSizes.length > 0)
+    );
   });
 
   protected readonly tabs = SIDEBAR_TABS;
@@ -176,6 +200,9 @@ export class SidebarComponent {
         geneLocation: formatGenomicLocation(eqtl.gene_location),
         cellClass: cellClass.name,
       },
+      downloadFilename: this.helperService.cleanFilename(
+        `${eqtl.variant}_${eqtl.gene_symbol}_${eqtl.cell_subclass_short}`,
+      ),
     };
   }
 

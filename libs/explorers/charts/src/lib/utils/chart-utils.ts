@@ -52,6 +52,27 @@ export function resizeChartOnWindowResize(
   return resizeObserver;
 }
 
+// echarts.init marks the chart's element with this attribute
+const ECHARTS_INSTANCE_ATTRIBUTE = '_echarts_instance_';
+
+/**
+ * Draws the chart that owns `canvas` at `pixelRatio`, for `DomCaptureOptions.renderCanvas`, so a
+ * captured image of the chart stays sharp above the screen's pixel ratio. Returns `undefined` for a
+ * canvas that no chart owns.
+ */
+export function renderChartCanvas(
+  canvas: HTMLCanvasElement,
+  pixelRatio: number,
+): HTMLCanvasElement | undefined {
+  const chartDom = canvas.closest<HTMLElement>(`[${ECHARTS_INSTANCE_ATTRIBUTE}]`);
+  const chart = chartDom ? echarts.getInstanceByDom(chartDom) : undefined;
+  if (!chartDom || !chart) return undefined;
+  // renderToCanvas draws all of the chart's layers, so any other layer's canvas is left empty
+  return chartDom.querySelector('canvas') === canvas
+    ? chart.renderToCanvas({ pixelRatio })
+    : Object.assign(document.createElement('canvas'), { width: 0, height: 0 });
+}
+
 export function setNoDataOption(chart: ECharts, noDataStyle: 'textOnly' | 'grayBackground') {
   const noDataStyleOptions = {
     textOnly: {

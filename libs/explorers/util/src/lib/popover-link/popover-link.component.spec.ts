@@ -12,6 +12,7 @@ import userEvent from '@testing-library/user-event';
 import { ButtonModule } from 'primeng/button';
 import { PopoverModule } from 'primeng/popover';
 import { of } from 'rxjs';
+import { DOM_CAPTURE_EXCLUDE_ATTRIBUTE } from '../dom-capture/dom-capture';
 import { PopoverLinkComponent } from './popover-link.component';
 
 const defaultWikiParams = { ownerId: 'syn618276', wikiId: '618276' };
@@ -63,5 +64,14 @@ describe('Component: Popover Link', () => {
     await waitFor(() => {
       expect(dialogContent).not.toBeInTheDocument();
     });
+  });
+
+  it('should keep its info icon out of downloaded images', async () => {
+    await setup();
+    const infoIconLabel = 'info';
+
+    const infoButton = screen.getByRole('button', { name: infoIconLabel });
+
+    expect(infoButton.closest(`[${DOM_CAPTURE_EXCLUDE_ATTRIBUTE}]`)).toBeInTheDocument();
   });
 });
