@@ -84,8 +84,8 @@ export function buildYAxisLabelTooltip(
       measureYAxisLabelWidths(yAxisCategories, yAxisTickLabelStyle),
       chart,
     ),
-    // ECharts passes the formatted label as `name` (rich-text markup like `{bold|ACC}` when the
-    // label is bold) and the raw category as `value`.
+    // ECharts passes the formatted label as `name` (rich-text markup such as `{bold|ACC}` when a
+    // label formatter is set) and the raw category as `value`.
     formatter: (params) => {
       const label = Array.isArray(params) ? params[0] : params;
       return yAxisLabelTooltipFormatter(String(label.value));

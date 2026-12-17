@@ -25,8 +25,8 @@ function measureLabelWidths(
 }
 
 // ECharts sizes the plot around its widest y-axis label (containLabel), measuring bold labels in
-// bold. Giving every label the widest bold width keeps the plot from shifting when a label turns
-// bold on hover. Returns undefined where text can't be measured.
+// bold. Giving every label the widest bold width keeps the plot from shifting when the selected
+// label changes. Returns undefined where text can't be measured.
 export function measureWidestBoldLabel(
   categories: string[],
   yAxisTickLabelStyle: AxisTickLabelStyle | undefined,
@@ -101,13 +101,10 @@ function richTextMarkupPrefix(styleName: YAxisLabelStyleName): string {
   return `{${styleName}|`;
 }
 
-export function buildBoldYAxisLabelFormatter(
-  boldCategories: (string | null | undefined)[],
-): (category: string) => string {
+export function buildBoldYAxisLabelFormatter(boldCategory: string): (category: string) => string {
   return (category: string) => {
-    const styleName = boldCategories.includes(category)
-      ? Y_AXIS_LABEL_STYLE_NAMES.bold
-      : Y_AXIS_LABEL_STYLE_NAMES.regular;
+    const styleName =
+      category === boldCategory ? Y_AXIS_LABEL_STYLE_NAMES.bold : Y_AXIS_LABEL_STYLE_NAMES.regular;
     return `${richTextMarkupPrefix(styleName)}${category}}`;
   };
 }

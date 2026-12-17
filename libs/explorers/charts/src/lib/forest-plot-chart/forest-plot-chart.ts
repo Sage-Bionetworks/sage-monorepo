@@ -11,7 +11,6 @@ import {
   computeXTickPositions,
 } from './forest-plot-axis';
 import { CILineHoverController } from './forest-plot-ci-line-hover';
-import { RowHoverController } from './forest-plot-row-hover';
 import { buildSeries, DOT_SERIES_ID } from './forest-plot-series';
 import {
   buildYAxisLabelTooltip,
@@ -33,7 +32,6 @@ export function computeInitialHeight(rowCount: number): string {
 export class ForestPlotChart {
   chart: ECharts | undefined;
   private resizeObserver: ResizeObserver | undefined;
-  private rowHoverController: RowHoverController | null = null;
   private ciLineHoverController: CILineHoverController | null = null;
 
   constructor(chartDom: HTMLDivElement | HTMLCanvasElement, props: ForestPlotProps) {
@@ -48,8 +46,6 @@ export class ForestPlotChart {
   }
 
   destroy() {
-    this.rowHoverController?.detach();
-    this.rowHoverController = null;
     this.ciLineHoverController?.detach();
     this.ciLineHoverController = null;
     disposeChart(this.chart, this.resizeObserver);
@@ -94,21 +90,13 @@ export class ForestPlotChart {
       ...(yAxisLabelTooltip && Y_AXIS_LABEL_TOOLTIP_HOST),
     };
 
-    // Detach the previous row-hover controller before re-rendering so its listener
-    // doesn't fire against stale yAxisCategories during setOption. A new controller
-    // (with fresh hover state) is created if row-hover is still enabled.
-    this.rowHoverController?.detach();
     this.ciLineHoverController?.detach();
     this.ciLineHoverController = null;
     const series = buildSeries(props, yAxisCategories, xMin, xMax, xTickPositions);
-    this.rowHoverController = props.rowHoverHighlightStyle
-      ? new RowHoverController(this.chart, yAxisCategories, props.selectedYAxisCategory)
-      : null;
     const yAxisLabelFormatter =
-      this.rowHoverController?.getYAxisLabelFormatter() ??
-      (props.selectedYAxisCategory === undefined
+      props.selectedYAxisCategory === undefined
         ? undefined
-        : buildBoldYAxisLabelFormatter([props.selectedYAxisCategory]));
+        : buildBoldYAxisLabelFormatter(props.selectedYAxisCategory);
 
     const option: EChartsOption = {
       grid: {
@@ -137,7 +125,6 @@ export class ForestPlotChart {
     // notMerge must be set to true to override any existing options set on the chart
     this.chart.setOption(option, true);
 
-    this.rowHoverController?.attach();
     if (props.showCILineTooltip) {
       this.ciLineHoverController = new CILineHoverController(this.chart);
       this.ciLineHoverController.attach(series.findIndex((s) => s.id === DOT_SERIES_ID));

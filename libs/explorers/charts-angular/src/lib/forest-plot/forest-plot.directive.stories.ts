@@ -2,6 +2,7 @@ import {
   forestPlotItems,
   forestPlotItemsColoredByLine,
   ForestPlotProps,
+  forestPlotRowHoverHighlightStyle,
 } from '@sagebionetworks/explorers/charts';
 import { Meta, StoryObj } from '@storybook/angular';
 import { ForestPlotDirective } from './forest-plot.directive';
@@ -102,7 +103,7 @@ export const Styled: Story = {
     showXAxisLabelsOnTop: true,
     xAxisGridLineStyle: { width: 1, color: '#D0D4D9', type: 'dotted' },
     yAxisGridLineStyle: { width: 1, color: '#F1F2F4', type: 'solid' },
-    rowHoverHighlightStyle: { backgroundColor: 'rgba(158, 158, 158, 0.15)', thickness: 13 },
+    rowHoverHighlightStyle: forestPlotRowHoverHighlightStyle,
     tooltipStyle: { backgroundColor: '#22252A' },
   },
 };

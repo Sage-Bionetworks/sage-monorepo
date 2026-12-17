@@ -27,7 +27,7 @@ export interface ForestPlotProps {
   xAxisMin?: number;
   xAxisMax?: number;
   yAxisCategories?: string[]; // controls display order
-  /** If defined, renders this category's y-axis tick label bold, independent of row hover. */
+  /** If defined, renders this category's y-axis tick label bold. */
   selectedYAxisCategory?: string;
   /**
    * If defined, turns on a tooltip for each y-axis label, pinned above the hovered label's text and
@@ -79,7 +79,7 @@ export interface ForestPlotProps {
   xAxisGridLineStyle?: GridLineStyle;
   /** If defined, draws a horizontal grid line at each y-axis tick. */
   yAxisGridLineStyle?: GridLineStyle;
-  /** If defined, enables row hover highlighting with the given style. */
+  /** If defined, highlights the hovered row with a band in the given style. */
   rowHoverHighlightStyle?: RowHoverHighlightStyle;
   /** If defined, overrides individual fields on the default tooltip styling. */
   tooltipStyle?: TooltipStyle;

@@ -1,4 +1,4 @@
-import { ForestPlotItem } from '../models';
+import { ForestPlotItem, RowHoverHighlightStyle } from '../models';
 
 export const forestPlotItems: ForestPlotItem[] = [
   { yAxisCategory: 'ACC', value: -0.014, ciLeft: -0.133, ciRight: 0.104 },
@@ -21,3 +21,8 @@ export const forestPlotItemsColoredByLine: ForestPlotItem[] = [
   { yAxisCategory: 'IN', value: 0.18, ciLeft: 0.1, ciRight: 0.26, color: '#1A9993' },
   { yAxisCategory: 'EN', value: 0.48, ciLeft: 0.37, ciRight: 0.59, color: '#197EC0' },
 ];
+
+export const forestPlotRowHoverHighlightStyle: RowHoverHighlightStyle = {
+  backgroundColor: 'rgba(158, 158, 158, 0.15)',
+  thickness: 13,
+};
