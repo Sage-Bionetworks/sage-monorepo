@@ -567,8 +567,13 @@ test.describe('differential expression', () => {
       getQueryParamFromValues(pinnedItems, 'pinned'),
     ].join('&');
 
-    await navigateToComparison(page, CT_PAGE, true, 'url', queryParameters);
-    await testUrlPinsExceedingLimitAreCapped(page, pinnedItems, searchTerm, RNA_PIN_LIMIT_COPY);
+    await testUrlPinsExceedingLimitAreCapped(
+      page,
+      () => navigateToComparison(page, CT_PAGE, true, 'url', queryParameters),
+      pinnedItems,
+      searchTerm,
+      RNA_PIN_LIMIT_COPY,
+    );
   });
 
   test('pinned items are cached when switching between categories', async ({ page }) => {

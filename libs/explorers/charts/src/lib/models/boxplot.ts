@@ -98,6 +98,9 @@ export interface BoxplotProps {
   showAxisTicks?: boolean;
   /* if defined, overrides the boxplot box fill, border color, and/or border width. */
   boxplotBoxStyle?: BoxplotBoxStyle;
+  /* if defined, caps the width of each box, in pixels. Boxes otherwise widen with their lane, up to
+  a built-in maximum. The whisker ends match the box width. */
+  maxBoxWidth?: number;
   /* if defined, overrides tick-label typography on both the category x-axis and the y-axis. */
   axisTickLabelStyle?: AxisTickLabelStyle;
   /* if defined, overrides the axis line stroke on both the category x-axis and the y-axis. */

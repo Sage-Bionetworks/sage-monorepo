@@ -12,6 +12,10 @@ import {
 } from './forest-plot-axis';
 import { CILineHoverController } from './forest-plot-ci-line-hover';
 import { buildSeries, DOT_SERIES_ID } from './forest-plot-series';
+import {
+  buildYAxisLabelTooltip,
+  Y_AXIS_LABEL_TOOLTIP_HOST,
+} from './forest-plot-y-axis-label-tooltip';
 
 const GRID_BOTTOM_WITHOUT_X_AXIS_TITLE = 40;
 const GRID_DEFAULT_MARGINS = GRID_TOP.withoutTitle + GRID_BOTTOM_WITHOUT_X_AXIS_TITLE;
@@ -72,7 +76,19 @@ export class ForestPlotChart {
       props.xAxisInterval && props.xAxisInterval > 0
         ? computeXTickPositions(xMin, xMax, props.xAxisInterval)
         : [];
-    const tooltip = buildTooltip(DARK_TOOLTIP, props.tooltipStyle);
+    const yAxisLabelTooltip =
+      props.yAxisLabelTooltipFormatter &&
+      buildYAxisLabelTooltip(
+        yAxisCategories,
+        props.tooltipStyle,
+        props.yAxisLabelTooltipFormatter,
+        props.yAxisTickLabelStyle,
+        this.chart,
+      );
+    const tooltip = {
+      ...buildTooltip(DARK_TOOLTIP, props.tooltipStyle),
+      ...(yAxisLabelTooltip && Y_AXIS_LABEL_TOOLTIP_HOST),
+    };
 
     this.ciLineHoverController?.detach();
     this.ciLineHoverController = null;
@@ -92,7 +108,7 @@ export class ForestPlotChart {
         ...props.plotAreaMargins,
       },
       xAxis: buildXAxis(props, xMin, xMax, xTickPositions),
-      yAxis: buildYAxis(props, yAxisCategories, tooltip, yAxisLabelFormatter),
+      yAxis: buildYAxis(props, yAxisCategories, yAxisLabelTooltip, yAxisLabelFormatter),
       series,
       tooltip,
       // Top-level axisPointer enables the y-axis pointer to track the cursor on

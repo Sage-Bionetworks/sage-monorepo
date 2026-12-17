@@ -16,13 +16,10 @@ import {
 
 const astrocyte: CellClassId = 'class_astro';
 
-async function setup(
-  selectedCellClassId: string = astrocyte,
-  effectSizes: ColoredCellClassEffectSize[] = coloredCellClassEffectSizesMock,
-) {
+async function setup(effectSizes: ColoredCellClassEffectSize[] = coloredCellClassEffectSizesMock) {
   const { fixture } = await render(ImpactForestPlotComponent, {
     providers: [provideLoadingIconColors()],
-    componentInputs: { selectedCellClassId, effectSizes },
+    componentInputs: { effectSizes },
   });
   const forestPlot = fixture.debugElement
     .query(By.directive(ForestPlotDirective))
@@ -46,7 +43,7 @@ describe('ImpactForestPlotComponent', () => {
   });
 
   it('keeps the caption but leaves out the x-axis title when there are no effect sizes', async () => {
-    await setup(astrocyte, []);
+    await setup([]);
     const figure = screen.getByRole('figure', { name: IMPACT_FOREST_PLOT_TITLE });
     expect(within(figure).getByText(IMPACT_FOREST_PLOT_TITLE)).toBeVisible();
     expect(within(figure).queryByText(IMPACT_FOREST_PLOT_X_AXIS_TITLE)).toBeNull();
@@ -77,16 +74,8 @@ describe('ImpactForestPlotComponent', () => {
     });
   });
 
-  it('bolds the row of the selected cell class', async () => {
-    const { forestPlot } = await setup(astrocyte);
-    expect(forestPlot.selectedYAxisCategory()).toBe('ASTRO');
-  });
-
-  it('bolds no row when the selected cell class has no effect size', async () => {
-    const effectSizesWithoutAstrocyte = coloredCellClassEffectSizesMock.filter(
-      (effectSize) => effectSize.cell_type_id !== astrocyte,
-    );
-    const { forestPlot } = await setup(astrocyte, effectSizesWithoutAstrocyte);
+  it('marks no cell class as selected', async () => {
+    const { forestPlot } = await setup();
     expect(forestPlot.selectedYAxisCategory()).toBeUndefined();
   });
 
@@ -118,7 +107,7 @@ describe('ImpactForestPlotComponent', () => {
   it('shows a named loading status in place of the chart while loading, keeping the caption', async () => {
     const { fixture } = await render(ImpactForestPlotComponent, {
       providers: [provideLoadingIconColors()],
-      componentInputs: { selectedCellClassId: astrocyte, effectSizes: [], isLoading: true },
+      componentInputs: { effectSizes: [], isLoading: true },
     });
     expect(
       screen.getByRole('status', { name: impactPlotLoadingLabel(IMPACT_FOREST_PLOT_TITLE) }),

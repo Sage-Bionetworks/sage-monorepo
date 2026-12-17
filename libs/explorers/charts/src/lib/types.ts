@@ -18,3 +18,13 @@ export type GridCoordSys = { x: number; y: number; width: number; height: number
  * result back into `EChartsOption['tooltip']`.
  */
 export type TooltipOption = Exclude<NonNullable<EChartsOption['tooltip']>, unknown[]>;
+
+/**
+ * The callback form of a tooltip's `position` option. ECharts calls it with the pointer position,
+ * the formatter params, the tooltip element, the hovered element's rect (null when there is none)
+ * and the chart and tooltip sizes, all in pixels relative to the chart.
+ */
+export type TooltipPositionCallback = Extract<
+  NonNullable<TooltipOption['position']>,
+  CallableFunction
+>;

@@ -1,15 +1,19 @@
 import { EChartsOption } from 'echarts';
 import { CallbackDataParams } from 'echarts/types/dist/shared';
-import { DEFAULT_COLOR } from '../constants';
+import { DARK_TOOLTIP, DEFAULT_COLOR } from '../constants';
 import { forestPlotItems, forestPlotRowHoverHighlightStyle } from '../mocks';
 import { ForestPlotItem, ForestPlotProps } from '../models';
 import { GRID_TOP } from '../point-plot-defaults';
+import { TooltipOption } from '../types';
 import { initChart, setNoDataOption } from '../utils';
 import { APP_FONT_FAMILY_PROPERTY, getChartFontFamily } from '../utils/chart-font';
+import { TOOLTIP_NOTCH_CLASS } from '../utils/tooltip-utils';
 import {
   computeXBounds,
   computeXTickPositions,
+  isBoldYAxisLabel,
   measureWidestBoldLabel,
+  measureYAxisLabelWidths,
   Y_AXIS_LABEL_STYLE_NAMES,
 } from './forest-plot-axis';
 
@@ -32,6 +36,7 @@ import {
   CI_LINE_SERIES_ID,
   ciLineSeries,
   DOT_SERIES_ID,
+  POINT_TOOLTIP_TRANSITION_DURATION_S,
   resolveItemColor,
 } from './forest-plot-series';
 
@@ -209,6 +214,27 @@ describe('measureWidestBoldLabel', () => {
   });
 });
 
+describe('measureYAxisLabelWidths', () => {
+  const labelStyle = { fontSize: '12px', fontWeight: 400 };
+
+  it('measures each label in bold wider than in its regular weight', () => {
+    const widths = measureYAxisLabelWidths(['VASCULAR', 'OPC'], labelStyle);
+    expect(widths?.get('VASCULAR')?.bold).toBeGreaterThan(widths?.get('VASCULAR')?.regular ?? 0);
+    expect(widths?.get('OPC')?.bold).toBeGreaterThan(widths?.get('OPC')?.regular ?? 0);
+  });
+});
+
+describe('isBoldYAxisLabel', () => {
+  it('tells bold labels from regular ones', () => {
+    expect(isBoldYAxisLabel(bold('ASTRO'))).toBe(true);
+    expect(isBoldYAxisLabel(regular('ASTRO'))).toBe(false);
+  });
+
+  it('treats a label without rich-text markup as regular', () => {
+    expect(isBoldYAxisLabel('ACC')).toBe(false);
+  });
+});
+
 describe('ForestPlotChart', () => {
   const updateAxisPointerEvent = 'updateAxisPointer';
   const mockSetOption = jest.fn();
@@ -222,6 +248,7 @@ describe('ForestPlotChart', () => {
     on: mockOn,
     off: mockOff,
     dispatchAction: mockDispatchAction,
+    getZr: () => ({ painter: { getViewportRoot: () => document.createElement('div') } }),
   };
   const mockResizeObserver = { disconnect: jest.fn() };
 
@@ -392,6 +419,41 @@ describe('ForestPlotChart', () => {
       const yAxis = getOption().yAxis as { triggerEvent: boolean; tooltip: { show: boolean } };
       expect(yAxis.triggerEvent).toBe(true);
       expect(yAxis.tooltip.show).toBe(true);
+    });
+
+    it('pins y-axis label tooltips above their label, appending the tooltip to the body', () => {
+      makeChart({ yAxisLabelTooltipFormatter: (category) => category });
+      const yAxis = getOption().yAxis as { tooltip: TooltipOption };
+      expect(yAxis.tooltip.confine).toBe(false);
+      expect(getOption().tooltip).toMatchObject({
+        appendTo: 'body',
+        className: TOOLTIP_NOTCH_CLASS,
+      });
+    });
+
+    it('moves the y-axis label tooltip without a transition, so its notch stays on the label', () => {
+      makeChart({ yAxisLabelTooltipFormatter: (category) => category });
+      expect(getOption().tooltip).toMatchObject({ transitionDuration: 0 });
+    });
+
+    it('keeps point tooltips sliding between points', () => {
+      makeChart({ yAxisLabelTooltipFormatter: (category) => category });
+      const series = getOption().series as { id: string; tooltip: TooltipOption }[];
+      const dotSeries = series.find((seriesOption) => seriesOption.id === DOT_SERIES_ID);
+      expect(dotSeries?.tooltip.transitionDuration).toBe(POINT_TOOLTIP_TRANSITION_DURATION_S);
+    });
+
+    it('keeps point tooltips confined to the chart above their point', () => {
+      makeChart({ yAxisLabelTooltipFormatter: (category) => category });
+      expect(getOption().tooltip).toMatchObject({
+        confine: DARK_TOOLTIP.confine,
+        position: DARK_TOOLTIP.position,
+      });
+    });
+
+    it('leaves the tooltip in the chart when there are no y-axis label tooltips', () => {
+      makeChart();
+      expect(getOption().tooltip).toEqual(DARK_TOOLTIP);
     });
 
     it('passes the raw category to yAxisLabelTooltipFormatter when the label is bold', () => {

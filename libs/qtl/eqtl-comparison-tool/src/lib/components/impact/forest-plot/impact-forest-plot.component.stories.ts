@@ -11,21 +11,12 @@ type Story = StoryObj<ImpactForestPlotComponent>;
 
 export const Demo: Story = {
   args: {
-    selectedCellClassId: 'class_astro',
-    effectSizes: coloredCellClassEffectSizesMock,
-  },
-};
-
-export const ImmuneCellSelected: Story = {
-  args: {
-    selectedCellClassId: 'class_immune',
     effectSizes: coloredCellClassEffectSizesMock,
   },
 };
 
 export const Loading: Story = {
   args: {
-    selectedCellClassId: 'class_astro',
     effectSizes: [],
     isLoading: true,
   },
@@ -33,7 +24,6 @@ export const Loading: Story = {
 
 export const NoData: Story = {
   args: {
-    selectedCellClassId: 'class_astro',
     effectSizes: [],
   },
 };

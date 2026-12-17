@@ -227,6 +227,17 @@ export const expectToastDetail = async (page: Page, detail: string): Promise<voi
   await expect(page.getByRole('alert')).toContainText(detail);
 };
 
+// A toast clears itself a few seconds after it shows, and the rest of a slow page load can outlast
+// it. So for a toast shown while a page loads, pass the navigation as `action`, which this waits
+// for alongside the toast.
+export const expectToastDetailDuring = async (
+  page: Page,
+  detail: string,
+  action: () => Promise<void>,
+): Promise<void> => {
+  await Promise.all([expectToastDetail(page, detail), action()]);
+};
+
 // expectedLabels - the pinned header's heading then its sublabels, e.g. ['2 Pinned Results'] or
 //                  ['Pinned Results', '2 Genes', '9 Proteins']
 export const expectPinnedResultsCount = async (
@@ -484,13 +495,14 @@ export async function testPinAllExceedsLimit(
   await expectPinnedRows(page, expectedPinnedIds);
 }
 
-// Tests that pinned items restored from the URL are capped at the pin limit. Expects a page already
-// navigated to with more pinned query params than the limit allows.
+// Tests that pinned items restored from the URL are capped at the pin limit.
+// navigateWithPins - navigates to the page with more pinned query params than the limit allows
 // pinnedIds - the ids the URL carries, in the table's sort order, more than
 //             MAX_PIN_LIMIT of them. The first MAX_PIN_LIMIT survive the cap.
 // searchTerm - a term leaving unpinned matches behind, so the Pin All button renders
 export async function testUrlPinsExceedingLimitAreCapped(
   page: Page,
+  navigateWithPins: () => Promise<void>,
   pinnedIds: string[],
   searchTerm: string,
   copy: PinLimitCopy,
@@ -498,7 +510,7 @@ export async function testUrlPinsExceedingLimitAreCapped(
   expect(pinnedIds.length).toBeGreaterThan(MAX_PIN_LIMIT);
   const expectedPinnedIds = pinnedIds.slice(0, MAX_PIN_LIMIT);
 
-  await expectToastDetail(page, copy.toast);
+  await expectToastDetailDuring(page, copy.toast, navigateWithPins);
   await expectPinnedParams(page, expectedPinnedIds);
   await expectPinnedResultsCount(page, MAX_PIN_LIMIT, copy.pinnedLabels);
   await expectPinnedRows(page, expectedPinnedIds);

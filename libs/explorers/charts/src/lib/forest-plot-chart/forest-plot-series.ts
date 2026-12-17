@@ -14,6 +14,10 @@ const ZERO_LINE_STYLE = { stroke: '#BCC0CA', lineWidth: 2, fill: 'none' };
 export const CI_LINE_SERIES_ID = 'forest-plot-ci-lines';
 export const DOT_SERIES_ID = 'forest-plot-dots';
 
+// ECharts' default, set on the point tooltip so it keeps sliding between points when the chart's
+// top-level tooltip turns the transition off (see Y_AXIS_LABEL_TOOLTIP_HOST).
+export const POINT_TOOLTIP_TRANSITION_DURATION_S = 0.4;
+
 export function resolveItemColor(
   itemColor: string | undefined,
   propDefault: string | undefined,
@@ -132,6 +136,7 @@ export function dotSeries(props: ForestPlotProps): ScatterSeriesOption {
       itemStyle: { color: resolveItemColor(item.color, props.defaultPointColor), opacity: 1 },
     })),
     tooltip: {
+      transitionDuration: POINT_TOOLTIP_TRANSITION_DURATION_S,
       formatter: (params) => {
         const dataIndex = Array.isArray(params) ? params[0].dataIndex : params.dataIndex;
         const item = props.items[dataIndex];
