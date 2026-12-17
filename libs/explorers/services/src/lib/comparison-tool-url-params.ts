@@ -107,8 +107,6 @@ export function serializeComparisonToolUrlParams(
   return params;
 }
 
-// A single value, such as the selected row id, is written as a one-item list, and an empty one
-// removes the key like an empty list does.
 // The tool writes one order per sort field and one selected row, so an unreadable order, a count
 // mismatch, or a list of selected rows means the URL was edited or built elsewhere.
 function findMalformedParams(params: Params) {
@@ -122,6 +120,8 @@ function findMalformedParams(params: Params) {
   };
 }
 
+// A single value, such as the selected row id, is written as a one-item list, and an empty one
+// removes the key like an empty list does.
 function serializeArrayParam(
   params: Params,
   key: string,
