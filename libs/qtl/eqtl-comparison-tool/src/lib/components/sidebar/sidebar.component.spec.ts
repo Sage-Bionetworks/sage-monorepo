@@ -93,12 +93,10 @@ async function setup({
   const loadRows = async (loadedRows: Eqtl[]) => {
     comparisonToolService.fetchUnpinned(of({ data: loadedRows, totalCount: loadedRows.length }));
     component.fixture.detectChanges();
-    await component.fixture.whenStable();
   };
   const selectRow = async (rowId: string) => {
     comparisonToolService.selectRow(rowId);
     component.fixture.detectChanges();
-    await component.fixture.whenStable();
   };
   await loadRows(rows);
   return { component, comparisonToolService, mockEqtlPhenotypeService, loadRows, selectRow };
