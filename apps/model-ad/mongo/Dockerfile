@@ -1,1 +1,1 @@
-FROM mirror.gcr.io/mongo:8.0.20
+FROM mirror.gcr.io/mongo:8.0.20@sha256:098862b1339f031900ca66cf8fef799e616d6324fa41b9a263f2ec899552c1ef

@@ -1,5 +1,29 @@
 version: 2
 updates:
+  # Base images of the explorer apps, pinned as `image:tag@sha256:<index digest>`. Each image
+  # bump lands as one PR across every listed directory, updating the tag and digest together.
+  - package-ecosystem: docker
+    directories:
+      - /apps/agora/api
+      - /apps/agora/api-docs
+      - /apps/agora/app
+      - /apps/agora/data
+      - /apps/agora/mongo
+      - /apps/model-ad/api-docs
+      - /apps/model-ad/app
+      - /apps/model-ad/data
+      - /apps/model-ad/mongo
+      - /apps/qtl/api-docs
+      - /apps/qtl/app
+      - /apps/qtl/data
+      - /apps/qtl/mongo
+    schedule:
+      interval: weekly
+    groups:
+      explorer-base-images:
+        group-by: dependency-name
+        patterns:
+          - '*'
   # Paketo builder image used by the Spring Boot `bootBuildImage` task. Gradle reads the image
   # from the FROM line of this directory's Dockerfile; no image is built from that file.
   - package-ecosystem: docker
