@@ -12,6 +12,13 @@ export const DOM_CAPTURE_IMAGE_QUALITY = 1;
 /** Put this attribute on an element to leave it, and everything inside it, out of captured images. */
 export const DOM_CAPTURE_EXCLUDE_ATTRIBUTE = 'data-dom-capture-exclude';
 
+// html-to-image waits on image decodes and font fetches that can stay pending forever, and the
+// page stays blocked while a download is captured, so the capture fails after this long instead.
+// html-to-image can't be cancelled, so a capture that times out finishes in the background and its
+// result is dropped.
+export const DOM_CAPTURE_TIMEOUT_MS = 30_000;
+export const DOM_CAPTURE_TIMEOUT_MESSAGE = 'The image capture did not finish in time';
+
 export interface DomCaptureOptions {
   paddingPx?: number;
   /** Image pixels per CSS pixel. Defaults to the screen's `devicePixelRatio`. */
@@ -57,8 +64,15 @@ export async function captureDomToBlob(
       ? copyCanvasesAsRendered(target, pixelRatio, renderCanvas)
       : () => undefined;
   const restoreGetComputedStyle = patchGetComputedStyleToSkipCSSVars();
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timeoutId = setTimeout(
+      () => reject(new Error(DOM_CAPTURE_TIMEOUT_MESSAGE)),
+      DOM_CAPTURE_TIMEOUT_MS,
+    );
+  });
 
-  try {
+  const capture = async (): Promise<Blob | null> => {
     // html-to-image's toBlob ignores its type option and always encodes PNG, so encode the canvas here
     const canvas = await toCanvas(target, {
       backgroundColor:
@@ -72,10 +86,15 @@ export async function captureDomToBlob(
       style: paddingPx > 0 ? { padding: `${paddingPx}px` } : undefined,
       filter: isIncludedInCapture,
     });
-    return await new Promise<Blob | null>((resolve) =>
+    return new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, mimeType, DOM_CAPTURE_IMAGE_QUALITY),
     );
+  };
+
+  try {
+    return await Promise.race([capture(), timeout]);
   } finally {
+    clearTimeout(timeoutId);
     restoreCanvases();
     restoreGetComputedStyle();
   }

@@ -1,6 +1,7 @@
 import { Component, ElementRef, ViewChild } from '@angular/core';
 import { DownloadNote } from '@sagebionetworks/explorers/models';
-import { Meta, StoryObj } from '@storybook/angular';
+import { applicationConfig, Meta, StoryObj } from '@storybook/angular';
+import { MessageService } from 'primeng/api';
 import { Button } from 'primeng/button';
 import { FILE_TYPE_PNG } from '../base-download-dom-image/file-types';
 import { DownloadDomImageComponent } from './download-dom-image.component';
@@ -57,6 +58,7 @@ class StorybookDownloadDomImageWrapper {
 const meta: Meta<StorybookDownloadDomImageWrapper> = {
   title: 'UI/DownloadDomImageComponent',
   component: StorybookDownloadDomImageWrapper,
+  decorators: [applicationConfig({ providers: [MessageService] })],
   args: {
     filename: 'plot',
     heading: 'Download this plot as:',

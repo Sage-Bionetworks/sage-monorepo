@@ -10,6 +10,7 @@
   [variant]="actionButtonVariant()"
   [fluid]="buttonFluid()"
   [disabled]="disabled()"
+  [pt]="actionButtonPassThrough()"
   [pTooltip]="buttonTooltip()"
   tooltipPosition="top"
 >
@@ -32,6 +33,7 @@
 <p-popover
   #op
   styleClass="base-download-dom-image-panel"
+  [ariaLabel]="heading()"
   [dismissable]="!isLoading()"
   (rotate)="onRotate()"
   (window:resize)="onResize()"
@@ -46,6 +48,7 @@
           value="{{ type.value }}"
           inputId="download-radio-{{ type.label }}"
           [(ngModel)]="selectedType"
+          [disabled]="isLoading()"
         ></p-radiobutton>
         <label for="download-radio-{{ type.label }}">{{ type.label }}</label>
       </div>
@@ -55,7 +58,8 @@
         [label]="isLoading() ? preparingDownloadLabel : modalButtonLabel()"
         rounded="true"
         size="small"
-        [disabled]="disabled() || isLoading()"
+        [disabled]="disabled()"
+        [pt]="dialogButtonPassThrough()"
         (click)="download()"
       >
         @if (isLoading()) {

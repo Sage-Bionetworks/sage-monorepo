@@ -4,6 +4,8 @@ import {
   DOM_CAPTURE_BACKGROUND_COLOR,
   DOM_CAPTURE_EXCLUDE_ATTRIBUTE,
   DOM_CAPTURE_IMAGE_QUALITY,
+  DOM_CAPTURE_TIMEOUT_MESSAGE,
+  DOM_CAPTURE_TIMEOUT_MS,
   ImageMimeType,
   JPEG_MIME_TYPE,
   PNG_MIME_TYPE,
@@ -170,6 +172,28 @@ describe('captureDomToBlob', () => {
       expect(Object.hasOwn(chartCanvas, 'toDataURL')).toBe(false);
       expect(window.getComputedStyle).toBe(pageGetComputedStyle);
       expect(toCanvas).not.toHaveBeenCalled();
+    });
+
+    describe('when the capture never finishes', () => {
+      beforeEach(() => jest.useFakeTimers());
+      afterEach(() => jest.useRealTimers());
+
+      it('should fail after the timeout and leave the page as it was', async () => {
+        const { plot, chartCanvas, sharpCanvas } = renderTargetWithCanvas();
+        (toCanvas as jest.Mock).mockReturnValue(new Promise(() => undefined));
+        const pageGetComputedStyle = window.getComputedStyle;
+
+        const capture = captureDomToBlob(plot, PNG_MIME_TYPE, {
+          pixelRatio,
+          renderCanvas: () => sharpCanvas,
+        });
+        jest.advanceTimersByTime(DOM_CAPTURE_TIMEOUT_MS);
+
+        await expect(capture).rejects.toThrow(DOM_CAPTURE_TIMEOUT_MESSAGE);
+
+        expect(Object.hasOwn(chartCanvas, 'toDataURL')).toBe(false);
+        expect(window.getComputedStyle).toBe(pageGetComputedStyle);
+      });
     });
 
     it('should copy a canvas as it is when renderCanvas returns nothing', async () => {
