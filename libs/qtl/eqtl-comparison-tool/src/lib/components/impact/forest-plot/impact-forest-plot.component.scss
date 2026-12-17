@@ -11,7 +11,14 @@
   margin: 0;
 }
 
-.impact-forest-plot-title,
+.impact-forest-plot-caption {
+  @include mixins.chart-caption-with-info;
+}
+
+.impact-forest-plot-title {
+  @include mixins.chart-caption-title-with-info;
+}
+
 .impact-forest-plot-x-axis-title {
   @include mixins.chart-caption;
 

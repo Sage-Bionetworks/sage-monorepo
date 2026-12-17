@@ -3,6 +3,7 @@ import {
   MOCK_CLIENT_WIDTH_PX,
   mockDocumentFonts,
   mockElementClientSize,
+  mockRangeClientRects,
   mockResizeObserver,
   mockSvgGetBBox,
 } from './jsdom-mocks';
@@ -50,6 +51,17 @@ describe('jsdom mocks', () => {
     });
   });
 
+  describe('with mockRangeClientRects', () => {
+    mockRangeClientRects();
+
+    it('should report that a range renders no lines', () => {
+      const range = document.createRange();
+      range.selectNodeContents(document.body);
+
+      expect(range.getClientRects()).toEqual([]);
+    });
+  });
+
   describe('after the mocked tests', () => {
     it('should restore jsdom client size and remove the stubs', () => {
       const element = document.createElement('div');
@@ -59,6 +71,7 @@ describe('jsdom mocks', () => {
       expect('getBBox' in document.createElementNS(SVG_NAMESPACE, 'rect')).toBe(false);
       expect(typeof ResizeObserver).toBe('undefined');
       expect(document.fonts).toBeUndefined();
+      expect('getClientRects' in document.createRange()).toBe(false);
     });
   });
 });

@@ -12,7 +12,7 @@ import userEvent from '@testing-library/user-event';
 import { ButtonModule } from 'primeng/button';
 import { PopoverModule } from 'primeng/popover';
 import { of } from 'rxjs';
-import { PopoverLinkComponent } from './popover-link.component';
+import { POPOVER_LINK_ICON_ALT_TEXT, PopoverLinkComponent } from './popover-link.component';
 
 const defaultWikiParams = { ownerId: 'syn618276', wikiId: '618276' };
 const mockRenderedHtml = 'Some wiki content';
@@ -20,7 +20,7 @@ const mockSynapseApiService = { getWikiMarkdown: jest.fn(), renderHtml: jest.fn(
 mockSynapseApiService.getWikiMarkdown.mockReturnValue(of(synapseWikiMock));
 mockSynapseApiService.renderHtml.mockReturnValue(mockRenderedHtml);
 
-async function setup(wikiParams = defaultWikiParams) {
+async function setup(wikiParams = defaultWikiParams, ariaLabel?: string) {
   const user = userEvent.setup();
   const component = await render(PopoverLinkComponent, {
     providers: [
@@ -31,6 +31,7 @@ async function setup(wikiParams = defaultWikiParams) {
     ],
     componentInputs: {
       wikiParams: wikiParams,
+      ariaLabel,
     },
     imports: [ButtonModule, PopoverLinkComponent, PopoverModule],
     componentProviders: [{ provide: SynapseApiService, useValue: mockSynapseApiService }],
@@ -43,6 +44,17 @@ describe('Component: Popover Link', () => {
     await setup();
     const icon = screen.getByTestId(mockSvgTestId);
     expect(icon).toBeVisible();
+  });
+
+  it('names its button after the icon when no accessible name is given', async () => {
+    await setup();
+    expect(screen.getByRole('button', { name: POPOVER_LINK_ICON_ALT_TEXT })).toBeVisible();
+  });
+
+  it('names its button with the given accessible name', async () => {
+    const accessibleName = 'More information about Gene Comparison';
+    await setup(defaultWikiParams, accessibleName);
+    expect(screen.getByRole('button', { name: accessibleName })).toBeVisible();
   });
 
   it('should open and close popover on click', async () => {

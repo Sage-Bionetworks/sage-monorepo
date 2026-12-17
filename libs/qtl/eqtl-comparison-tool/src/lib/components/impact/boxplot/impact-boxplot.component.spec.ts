@@ -1,38 +1,59 @@
+import { provideHttpClient } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { BoxplotDirective } from '@sagebionetworks/explorers/charts-angular';
-import { provideLoadingIconColors } from '@sagebionetworks/explorers/testing';
+import { SynapseApiService } from '@sagebionetworks/explorers/services';
+import { provideLoadingIconColors, synapseWikiMock } from '@sagebionetworks/explorers/testing';
 import { eqtlPhenotypeMock } from '@sagebionetworks/qtl/testing';
 import { ResolvedCellSubclass, resolveCellSubclass } from '@sagebionetworks/qtl/util';
 import { render, screen, within } from '@testing-library/angular';
-import { impactPlotLoadingLabel } from '../impact-plot-loading';
+import userEvent from '@testing-library/user-event';
+import { of } from 'rxjs';
+import { impactPlotInfoLabel, impactPlotLoadingLabel } from '../impact-plot-labels';
 import { ImpactBoxplotComponent } from './impact-boxplot.component';
 import {
   IMPACT_BOXPLOT_MAX_BOX_WIDTH_PX,
-  IMPACT_BOXPLOT_TITLE_PREFIX,
+  IMPACT_BOXPLOT_WIKI_PARAMS,
+  impactBoxplotTitle,
 } from './impact-boxplot.constants';
 
 const astrocyteSubclass = resolveCellSubclass('astro');
 const adaptiveImmuneSubclass = resolveCellSubclass('adaptiveimmune');
+const astrocyteBoxplotName = impactBoxplotTitle(astrocyteSubclass.name);
 
 async function setup(cellSubclass: ResolvedCellSubclass = astrocyteSubclass) {
+  const user = userEvent.setup();
   const { fixture } = await render(ImpactBoxplotComponent, {
-    providers: [provideLoadingIconColors()],
+    providers: [provideHttpClient(), provideNoopAnimations(), provideLoadingIconColors()],
     componentInputs: { cellSubclass, expressionSummaries: eqtlPhenotypeMock.expression_summaries },
   });
   const boxplot = fixture.debugElement
     .query(By.directive(BoxplotDirective))
     .injector.get(BoxplotDirective);
-  return { boxplot };
+  const getWikiMarkdown = jest
+    .spyOn(TestBed.inject(SynapseApiService), 'getWikiMarkdown')
+    .mockReturnValue(of(synapseWikiMock));
+  return { user, boxplot, getWikiMarkdown };
 }
 
 describe('ImpactBoxplotComponent', () => {
   it('captions the chart with the cell subclass', async () => {
     await setup();
-    expect(
-      within(screen.getByRole('figure')).getByText(
-        `${IMPACT_BOXPLOT_TITLE_PREFIX} (${astrocyteSubclass.name})`,
-      ),
-    ).toBeVisible();
+    expect(within(screen.getByRole('figure')).getByText(astrocyteBoxplotName)).toBeVisible();
+  });
+
+  it('opens the plot’s wiki from a named info button', async () => {
+    const { user, getWikiMarkdown } = await setup();
+    await user.click(
+      within(screen.getByRole('figure')).getByRole('button', {
+        name: impactPlotInfoLabel(astrocyteBoxplotName),
+      }),
+    );
+    expect(getWikiMarkdown).toHaveBeenCalledWith(
+      IMPACT_BOXPLOT_WIKI_PARAMS.ownerId,
+      IMPACT_BOXPLOT_WIKI_PARAMS.wikiId,
+    );
   });
 
   it('plots one box per genotype, in the given order', async () => {
@@ -66,7 +87,6 @@ describe('ImpactBoxplotComponent', () => {
   });
 
   it('shows a named loading status in place of the chart while loading, keeping the caption', async () => {
-    const boxplotName = `${IMPACT_BOXPLOT_TITLE_PREFIX} (${astrocyteSubclass.name})`;
     const { fixture } = await render(ImpactBoxplotComponent, {
       providers: [provideLoadingIconColors()],
       componentInputs: {
@@ -75,8 +95,14 @@ describe('ImpactBoxplotComponent', () => {
         isLoading: true,
       },
     });
-    expect(screen.getByRole('status', { name: impactPlotLoadingLabel(boxplotName) })).toBeVisible();
-    expect(screen.getByRole('figure', { name: boxplotName })).toBeVisible();
+    expect(
+      screen.getByRole('status', { name: impactPlotLoadingLabel(astrocyteBoxplotName) }),
+    ).toBeVisible();
+    const figure = screen.getByRole('figure', { name: astrocyteBoxplotName });
+    expect(within(figure).getByText(astrocyteBoxplotName)).toBeVisible();
+    expect(
+      within(figure).getByRole('button', { name: impactPlotInfoLabel(astrocyteBoxplotName) }),
+    ).toBeVisible();
     expect(fixture.debugElement.query(By.directive(BoxplotDirective))).toBeNull();
   });
 });

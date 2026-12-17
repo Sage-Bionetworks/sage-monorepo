@@ -1,5 +1,5 @@
 <div class="popover-link-container">
-  <button (click)="toggle($event)">
+  <button [attr.aria-label]="ariaLabel()" (click)="toggle($event)">
     <span class="popover-link-inner">
       <span class="popover-link-icon">
         <explorers-svg-icon
@@ -7,7 +7,7 @@
           [width]="16"
           [height]="16"
           [enableHoverEffects]="true"
-          altText="info"
+          [altText]="iconAltText"
         />
       </span>
     </span>
