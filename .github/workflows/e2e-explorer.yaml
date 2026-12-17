@@ -68,7 +68,8 @@ jobs:
     # <explorer> environment runs automatically and is used for trusted code: pushes, same-repo
     # PRs, and fork PRs that the authorize job trusts. The <explorer>-pr environment requires
     # approval and is used for all other fork PRs. Its required reviewers are the only check
-    # before those PRs' code runs with SYNAPSE_AUTH_TOKEN, so they must not be removed.
+    # before those PRs' code runs with SYNAPSE_AUTH_TOKEN, so they must not be removed. Reviewers
+    # follow the checklist in docs/develop/maintenance/security.md before approving.
     environment: ${{ github.event_name == 'pull_request_target' &&
       github.event.pull_request.head.repo.full_name != github.repository &&
       needs.authorize.outputs.authorized != 'true' &&
