@@ -379,6 +379,22 @@ describe('ComparisonToolUrlService', () => {
         expect(warn.mock.contexts[0]).toMatchObject({ source: 'ComparisonToolUrlService' });
       });
 
+      it('should write the sort state back when the URL has an invalid sort order', () => {
+        mockActivatedRoute.snapshot = { queryParams: urlWithInvalidSortOrder } as any;
+
+        service.syncToUrl({
+          sortFields: ['gene_symbol', 'model'],
+          sortOrders: [DEFAULT_SORT_ORDER, -1],
+        });
+
+        expect(mockRouter.navigate).toHaveBeenCalledWith(
+          [],
+          expect.objectContaining({
+            queryParams: expect.objectContaining({ sortOrders: `${DEFAULT_SORT_ORDER},-1` }),
+          }),
+        );
+      });
+
       it('should not warn when the app writes its sort state while the URL has an invalid sort order', () => {
         mockActivatedRoute.snapshot = { queryParams: urlWithInvalidSortOrder } as any;
 

@@ -15,12 +15,13 @@ export const INVALID_SORT_ORDERS_MESSAGE = 'sort orders do not match sort fields
 export const MULTIPLE_SELECTED_ROWS_MESSAGE = 'selected names more than one row';
 
 /**
- * Whether reading the URL dropped part of a param, such as extra selected rows. The state read from
- * it then matches what the tool would write, so the URL has to be written back for it to show that
- * state.
+ * Whether reading the URL replaced or dropped part of a param, such as an unreadable sort order or
+ * extra selected rows. The state read from it then matches what the tool would write, so the URL has
+ * to be written back for it to show that state.
  */
 export function hasParamsChangedOnRead(params: Params): boolean {
-  return findMalformedParams(params).hasSeveralSelectedRows;
+  const { hasInvalidSortOrder, hasSeveralSelectedRows } = findMalformedParams(params);
+  return hasInvalidSortOrder || hasSeveralSelectedRows;
 }
 
 /**
