@@ -339,6 +339,9 @@ export class ComparisonToolService<T> {
   // The missing selected row last reported, so a row that stays missing across fetches is reported
   // once rather than after every fetch.
   private lastReportedMissingRowId: string | null = null;
+  // The selected row whose lookup failed, such as on a 503. It isn't missing, so it isn't reported
+  // as missing; the next unpinned fetch says whether it's still in the results.
+  private failedLookupRowId: string | null = null;
 
   // Public Readonly Signals
   readonly viewConfig = this.viewConfigSignal.asReadonly();
@@ -679,6 +682,7 @@ export class ComparisonToolService<T> {
       const selectedRowId = this.selectedRowIdSignal();
       if (selectedRowId === null || this.selectedRowSignal()) return;
       if (selectedRowId === this.pendingSelectedRowIdSignal()) return;
+      if (selectedRowId === this.failedLookupRowId) return;
       // A row a URL names, pinned or not, arrives with the table's first fetches.
       if (!this.hasCompletedUnpinnedFetch() || this.isLoadingTableData()) return;
       if (selectedRowId === this.lastReportedMissingRowId) return;
@@ -1505,6 +1509,9 @@ export class ComparisonToolService<T> {
     if (this.pendingSelectedRowIdSignal() !== id) {
       this.pendingSelectedRowIdSignal.set(null);
     }
+    if (this.failedLookupRowId !== id) {
+      this.failedLookupRowId = null;
+    }
   }
 
   /**
@@ -1581,7 +1588,10 @@ export class ComparisonToolService<T> {
       this.setSelectedRowId(this.rowId(outcome.row));
       return;
     }
-    if (outcome.kind === 'failed') return;
+    if (outcome.kind === 'failed') {
+      this.failedLookupRowId = id;
+      return;
+    }
     if (outcome.kind === 'missing') {
       this.logger.warn(UNMATCHED_URL_SELECTED_ROW_MESSAGE, { selectedRowId: id });
     }

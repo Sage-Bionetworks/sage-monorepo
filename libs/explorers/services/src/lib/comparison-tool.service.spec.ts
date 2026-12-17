@@ -3000,6 +3000,47 @@ describe('ComparisonToolService', () => {
             );
           }));
 
+          it('should not report the row missing after its fetch fails', fakeAsync(() => {
+            jest.spyOn(SourceLogger.prototype, 'warn').mockImplementation();
+            const loggerErrorSpy = jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+            connectWithFetch({ selectedRowId: 'row-30' }, failedRequest);
+            flushInitialUrlSync();
+            showResults(['row-1', 'row-2']);
+
+            sortBy(-1);
+            showResults(['row-2', 'row-1']);
+            showResults(['row-3'], { rowId: 'row-30', inResults: false });
+
+            expect(loggerErrorSpy).not.toHaveBeenCalledWith(
+              SELECTED_ROW_NOT_FOUND_MESSAGE,
+              expect.anything(),
+            );
+            expect(service.selectedRowId()).toBe('row-3');
+          }));
+
+          it('should not report a trimmed pin missing after its fetch fails', fakeAsync(() => {
+            jest.spyOn(SourceLogger.prototype, 'warn').mockImplementation();
+            const loggerErrorSpy = jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+            connectWithFetch(
+              { pinnedItems: ['row-2', 'row-3'], selectedRowId: 'row-3' },
+              failedRequest,
+            );
+            service.setPinLimit(1);
+            const pinnedRows$ = new Subject<ComparisonToolFetchResult<Row>>();
+            service.fetchPinned(pinnedRows$);
+            showResults(['row-1']);
+
+            pinnedRows$.next({ data: rows('row-2', 'row-3'), totalCount: 2 });
+            pinnedRows$.complete();
+            tick();
+
+            expect(service.selectedRowId()).toBe('row-3');
+            expect(loggerErrorSpy).not.toHaveBeenCalledWith(
+              SELECTED_ROW_NOT_FOUND_MESSAGE,
+              expect.anything(),
+            );
+          }));
+
           it('should look the row up again once the results say it is there after a failed fetch', fakeAsync(() => {
             jest.spyOn(SourceLogger.prototype, 'warn').mockImplementation();
             jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
