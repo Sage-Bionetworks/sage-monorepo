@@ -27,7 +27,7 @@ Anyone with the link can open media uploaded to a public repository, and removin
 
 ## 1. Capture
 
-- Use screenshots (`.png`) for static UI and videos (`.webm`) for interactions and animations. Don't use GIFs.
+- Use screenshots (`.png`) for static UI and videos (`.webm`) for interactions and animations. Don't use GIFs: they're larger than a `.webm` of the same clip.
 - Capture at 1:1 scale, so the PR shows the UI at the size people see it. Keep Playwright's default `deviceScaleFactor` of 1. GitHub shows an image at its width in pixels, so a 2x capture looks twice as big. Zoom in only when a detail is too small to see at 1:1, and say so in the caption.
 - Save the files you will attach in `tmp/pr-description/<TICKET>-media/` (`tmp/` is gitignored), numbered in the order they appear in the body: `1-selected-row.png`, `2-row-switch.webm`. Keep capture scripts in a separate folder, such as `tmp/pr-description/<TICKET>-capture/`.
 - Name files with letters, numbers, `.`, `-` and `_` only. A space breaks the reference, and a colon (as in a timestamp) can be read as a URL scheme.
