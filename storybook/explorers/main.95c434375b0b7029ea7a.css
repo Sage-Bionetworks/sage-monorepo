@@ -171,11 +171,11 @@ section h2 {
   content: "";
   position: absolute;
   top: 100%;
-  left: 50%;
+  left: var(--explorers-chart-tooltip-notch-offset, 50%);
   transform: translateX(-50%);
   width: 11px;
   height: 5px;
-  background-color: var(--explorers-chart-tooltip-notch-color);
+  background-color: var(--explorers-chart-tooltip-notch-color, transparent);
   clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
 
