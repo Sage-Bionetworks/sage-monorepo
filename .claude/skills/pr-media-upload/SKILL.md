@@ -113,6 +113,8 @@ The list must match your `--attach` paths exactly, one to one.
 
 ## 4. Upload
 
+Before you push a branch, open a PR or upload files, ask the developer and wait for their answer. Show them the PR you'll create or edit, and each file you'll attach, so they can look at the captures first. An upload is public and can't be deleted. Skip the question for any of these steps the developer has said to do without asking, in this conversation or in their own standing instructions (such as a personal `CLAUDE.md` or `AGENTS.md`).
+
 For a new PR, add your usual flags (such as `--draft`):
 
 ```bash
@@ -156,7 +158,7 @@ Report each file with its link.
 Otherwise, judge the result by the exit code and the PR body, not by stderr. Newer `gh` versions print hints and warnings to stderr even when everything worked.
 
 1. Find out whether the PR exists. After `gh pr create`, a URL on stdout means it does. With no URL, check `gh pr list --head <branch>`.
-2. If it exists, read its live body. Every reference that still shows a local path is a file to attach again with `gh pr edit`. Don't rerun `gh pr create`: it fails because the PR already exists.
+2. If it exists, read its live body. Each reference that still shows a local path is a file that didn't upload. Attach those files again with `gh pr edit <pr-url> --attach <path>`, with no body flag. Without one, `gh` starts from the PR's current body and rewrites only those references, so the rest of the body stays as it is. Don't rerun `gh pr create`: it fails because the PR already exists.
 3. If it doesn't exist, fix the cause and rerun `gh pr create`.
 
 What the errors mean:
