@@ -2694,6 +2694,18 @@ describe('ComparisonToolService', () => {
           connectService(mockComparisonToolDataConfig, { initialParams });
         };
 
+        it("should write back only the first of the URL's selected rows", fakeAsync(() => {
+          (mockActivatedRoute.snapshot as { queryParams: Record<string, string> }).queryParams = {
+            [SELECTED_ROW_QUERY_PARAM_KEY]: 'row-2,row-3',
+          };
+          connectWithUrl({ selectedRowId: 'row-2' });
+          flushInitialUrlSync();
+          showResults(['row-1', 'row-2', 'row-3']);
+
+          expect(service.selectedRowId()).toBe('row-2');
+          expect(lastSelectedParam()).toBe('row-2');
+        }));
+
         it("should select the URL's row on load, without selecting the first row first", fakeAsync(() => {
           connectWithUrl({ selectedRowId: 'row-2' });
           expect(service.selectedRowId()).toBe('row-2');

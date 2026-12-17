@@ -15,6 +15,15 @@ export const INVALID_SORT_ORDERS_MESSAGE = 'sort orders do not match sort fields
 export const MULTIPLE_SELECTED_ROWS_MESSAGE = 'selected names more than one row';
 
 /**
+ * Whether reading the URL dropped part of a param, such as extra selected rows. The state read from
+ * it then matches what the tool would write, so the URL has to be written back for it to show that
+ * state.
+ */
+export function hasParamsChangedOnRead(params: Params): boolean {
+  return findMalformedParams(params).hasSeveralSelectedRows;
+}
+
+/**
  * Pass `logger` to report URL params the comparison tool never writes itself, such as sort orders
  * that don't pair up with their sort fields. Callers that only read the params leave it out, so one
  * URL is reported once.
@@ -40,14 +49,13 @@ export function deserializeComparisonToolUrlParams(
     result.sortFields = sortFields;
   }
 
-  const { sortOrders, hasInvalidSortOrder } = parseSortOrdersParam(params['sortOrders']);
+  const { sortOrders } = parseSortOrdersParam(params['sortOrders']);
   if (sortOrders.length > 0) {
     result.sortOrders = sortOrders;
   }
 
-  // The tool writes one order per sort field, so an unreadable order or a count mismatch means the
-  // URL was edited or built elsewhere, and the sort it shows may not be the one intended.
-  const hasSortOrderCountMismatch = sortOrders.length !== sortFields.length;
+  const { hasInvalidSortOrder, hasSortOrderCountMismatch, hasSeveralSelectedRows } =
+    findMalformedParams(params);
   if (hasInvalidSortOrder || hasSortOrderCountMismatch) {
     logger?.warn(INVALID_SORT_ORDERS_MESSAGE, {
       sortFields: params['sortFields'] ?? null,
@@ -62,9 +70,8 @@ export function deserializeComparisonToolUrlParams(
     result.selectedRowId = selectedRowIds[0];
   }
 
-  // The tool writes one row id, so a list means the URL was edited or built elsewhere. Only the
-  // first row is selected.
-  if (selectedRowIds.length > 1) {
+  // Only the first of several selected rows is selected.
+  if (hasSeveralSelectedRows) {
     logger?.warn(MULTIPLE_SELECTED_ROWS_MESSAGE, {
       selected: params[SELECTED_ROW_QUERY_PARAM_KEY],
     });
@@ -101,6 +108,19 @@ export function serializeComparisonToolUrlParams(
 
 // A single value, such as the selected row id, is written as a one-item list, and an empty one
 // removes the key like an empty list does.
+// The tool writes one order per sort field and one selected row, so an unreadable order, a count
+// mismatch, or a list of selected rows means the URL was edited or built elsewhere.
+function findMalformedParams(params: Params) {
+  const sortFields = parseCommaSeparatedQueryParam(params['sortFields']);
+  const { sortOrders, hasInvalidSortOrder } = parseSortOrdersParam(params['sortOrders']);
+  return {
+    hasInvalidSortOrder,
+    hasSortOrderCountMismatch: sortOrders.length !== sortFields.length,
+    hasSeveralSelectedRows:
+      parseCommaSeparatedQueryParam(params[SELECTED_ROW_QUERY_PARAM_KEY]).length > 1,
+  };
+}
+
 function serializeArrayParam(
   params: Params,
   key: string,

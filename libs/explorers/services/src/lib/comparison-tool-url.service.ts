@@ -8,6 +8,7 @@ import { Observable } from 'rxjs';
 import { debounceTime, distinctUntilChanged, map, shareReplay } from 'rxjs/operators';
 import {
   deserializeComparisonToolUrlParams,
+  hasParamsChangedOnRead,
   serializeComparisonToolUrlParams,
 } from './comparison-tool-url-params';
 import { LoggerService } from './logger.service';
@@ -46,10 +47,12 @@ export class ComparisonToolUrlService {
   }
 
   syncToUrl(state: ComparisonToolUrlParams): void {
-    const currentState = this.deserialize(this.route.snapshot.queryParams);
+    const currentParams = this.route.snapshot.queryParams;
+    const currentState = this.deserialize(currentParams);
 
-    // Compare all tracked state properties
-    if (this.isStateEqual(currentState, state)) {
+    // Compare all tracked state properties. Params changed on read are written back even then, so a
+    // shared link carries only the state the tool shows.
+    if (this.isStateEqual(currentState, state) && !hasParamsChangedOnRead(currentParams)) {
       return;
     }
 

@@ -139,6 +139,21 @@ describe('ComparisonToolUrlService', () => {
 
       expect(mockRouter.navigate).not.toHaveBeenCalled();
     });
+
+    it('should write the selected row alone when the URL names several', () => {
+      mockActivatedRoute.snapshot = {
+        queryParams: { [SELECTED_ROW_QUERY_PARAM_KEY]: 'row1,row2' },
+      } as any;
+
+      service.syncToUrl({ selectedRowId: 'row1' });
+
+      expect(mockRouter.navigate).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({
+          queryParams: expect.objectContaining({ [SELECTED_ROW_QUERY_PARAM_KEY]: 'row1' }),
+        }),
+      );
+    });
   });
 
   describe('categories', () => {
