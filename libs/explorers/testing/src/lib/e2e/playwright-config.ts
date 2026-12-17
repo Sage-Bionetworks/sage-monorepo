@@ -7,6 +7,13 @@ export type ExplorerAppName = 'agora' | 'model-ad' | 'qtl';
 
 const APEX_PORT = 8000;
 const TEST_TIMEOUT_MS = 3 * 60 * 1000;
+/**
+ * The APIs cache their responses, and their first response to a query can take longer on CI than
+ * Playwright's 5-second default.
+ * TODO(EX-275): lower this once model-ad's transcriptomics query and agora's first gene page loads
+ * are fast on CI.
+ */
+const EXPECT_TIMEOUT_MS = 15 * 1000;
 /** Gives the `<app>-data` container time to populate `<app>-mongo`. */
 const WEB_SERVER_TIMEOUT_MS = 3 * 60 * 1000;
 const CI_RETRIES = 2;
@@ -25,6 +32,7 @@ export function defineExplorerPlaywrightConfig(appName: ExplorerAppName, configF
   return defineConfig({
     ...nxE2EPreset(configFilename, { testDir: './e2e' }),
     timeout: TEST_TIMEOUT_MS,
+    expect: { timeout: EXPECT_TIMEOUT_MS },
     fullyParallel: true,
     forbidOnly: isCI,
     retries: isCI ? CI_RETRIES : 0,
