@@ -1,6 +1,17 @@
 import { PlotAreaMargins } from '@sagebionetworks/explorers/charts';
+import { SynapseWikiParams } from '@sagebionetworks/explorers/models';
+import { DEFAULT_SYNAPSE_WIKI_OWNER_ID } from '@sagebionetworks/qtl/config';
 
 export const IMPACT_BOXPLOT_TITLE_PREFIX = 'Expression by Genotype';
+
+export function impactBoxplotTitle(cellSubclassName: string): string {
+  return `${IMPACT_BOXPLOT_TITLE_PREFIX} (${cellSubclassName})`;
+}
+
+export const IMPACT_BOXPLOT_WIKI_PARAMS: SynapseWikiParams = {
+  ownerId: DEFAULT_SYNAPSE_WIKI_OWNER_ID,
+  wikiId: '644324',
+};
 
 // The chart helper only keeps a height set inline on its element, so this is bound in the template.
 export const IMPACT_BOXPLOT_CHART_HEIGHT_PX = 184;

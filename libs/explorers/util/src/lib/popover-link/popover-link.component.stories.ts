@@ -22,5 +22,6 @@ export const Default: Story = {
       ownerId: 'syn66271427',
       wikiId: '632874',
     },
+    ariaLabel: 'More information about Consensus Network Modules',
   },
 };
