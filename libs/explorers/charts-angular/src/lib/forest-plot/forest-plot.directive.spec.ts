@@ -63,13 +63,13 @@ describe('ForestPlotDirective', () => {
         [selectedYAxisCategory]="selectedYAxisCategory"
         [showCILineTooltip]="true"
         [showZeroLine]="false"
-        [xAxisLineStyle]="{ width: 1, color: '#22252A' }"
-        [yAxisLineStyle]="{ width: 1, color: '#22252A' }"
-        [xAxisTickLabelStyle]="{ fontSize: '12px', fontWeight: 400, color: '#4A5056' }"
-        [yAxisTickLabelStyle]="{ fontSize: '16px', fontWeight: 400, color: '#353A3F' }"
+        [xAxisLineStyle]="{ width: 1, color: 'var(--color-gray-1000)' }"
+        [yAxisLineStyle]="{ width: 1, color: 'var(--color-gray-1000)' }"
+        [xAxisTickLabelStyle]="{ fontSize: '12px', fontWeight: 400, color: 'var(--color-text-secondary)' }"
+        [yAxisTickLabelStyle]="{ fontSize: '16px', fontWeight: 400, color: 'var(--color-text)' }"
         [showXAxisLabelsOnTop]="true"
-        [xAxisGridLineStyle]="{ width: 1, color: '#D0D4D9', type: 'dotted' }"
-        [yAxisGridLineStyle]="{ width: 1, color: '#F1F2F4', type: 'solid' }"
+        [xAxisGridLineStyle]="{ width: 1, color: 'var(--color-gray-500)', type: 'dotted' }"
+        [yAxisGridLineStyle]="{ width: 1, color: 'var(--color-gray-200)', type: 'solid' }"
         [rowHoverHighlightStyle]="rowHoverHighlightStyle"
         [plotAreaMargins]="{ right: 10 }"
       ></div>`,
@@ -88,13 +88,13 @@ describe('ForestPlotDirective', () => {
         selectedYAxisCategory: forestPlotItems[1].yAxisCategory,
         showCILineTooltip: true,
         showZeroLine: false,
-        xAxisLineStyle: { width: 1, color: '#22252A' },
-        yAxisLineStyle: { width: 1, color: '#22252A' },
-        xAxisTickLabelStyle: { fontSize: '12px', fontWeight: 400, color: '#4A5056' },
-        yAxisTickLabelStyle: { fontSize: '16px', fontWeight: 400, color: '#353A3F' },
+        xAxisLineStyle: { width: 1, color: 'var(--color-gray-1000)' },
+        yAxisLineStyle: { width: 1, color: 'var(--color-gray-1000)' },
+        xAxisTickLabelStyle: { fontSize: '12px', fontWeight: 400, color: 'var(--color-text-secondary)' },
+        yAxisTickLabelStyle: { fontSize: '16px', fontWeight: 400, color: 'var(--color-text)' },
         showXAxisLabelsOnTop: true,
-        xAxisGridLineStyle: { width: 1, color: '#D0D4D9', type: 'dotted' },
-        yAxisGridLineStyle: { width: 1, color: '#F1F2F4', type: 'solid' },
+        xAxisGridLineStyle: { width: 1, color: 'var(--color-gray-500)', type: 'dotted' },
+        yAxisGridLineStyle: { width: 1, color: 'var(--color-gray-200)', type: 'solid' },
         rowHoverHighlightStyle: forestPlotRowHoverHighlightStyle,
         plotAreaMargins: { right: 10 },
       }),

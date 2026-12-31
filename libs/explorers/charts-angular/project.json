@@ -29,7 +29,11 @@
         "port": 4400,
         "configDir": "libs/explorers/charts-angular/.storybook",
         "browserTarget": "explorers-charts-angular:build-storybook",
-        "compodoc": false
+        "compodoc": false,
+        "styles": ["libs/explorers/styles/src/index.scss"],
+        "stylePreprocessorOptions": {
+          "includePaths": ["libs", "libs/explorers/styles/src/lib", "libs/explorers/themes/src/lib"]
+        }
       },
       "configurations": {
         "ci": {
@@ -44,7 +48,11 @@
         "outputDir": "dist/storybook/explorers-charts-angular",
         "configDir": "libs/explorers/charts-angular/.storybook",
         "browserTarget": "explorers-charts-angular:build-storybook",
-        "compodoc": false
+        "compodoc": false,
+        "styles": ["libs/explorers/styles/src/index.scss"],
+        "stylePreprocessorOptions": {
+          "includePaths": ["libs", "libs/explorers/styles/src/lib", "libs/explorers/themes/src/lib"]
+        }
       },
       "configurations": {
         "ci": {

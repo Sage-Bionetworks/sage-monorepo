@@ -11,9 +11,10 @@ import {
   computeYBounds,
   resolveItemColor,
 } from './candlestick-chart';
+import { findCustomPropertyColors } from '../testing/find-custom-property-colors';
 
 jest.mock('../utils', () => ({
-  disposeChart: jest.requireActual('../utils').disposeChart,
+  ...jest.requireActual('../utils'),
   initChart: jest.fn(),
   setNoDataOption: jest.fn(),
 }));
@@ -99,6 +100,18 @@ describe('CandlestickChart', () => {
     return mockSetOption.mock.calls[0][0] as EChartsOption;
   }
 
+  it('hands ECharts no var() colors', () => {
+    makeChart({
+      items: [...candlestickItems, { ...candlestickItems[0], color: 'var(--color-gray-1000)' }],
+      xAxisLabelTooltipFormatter: (category) => category,
+      defaultLineColor: 'var(--color-gray-700)',
+      defaultPointColor: 'var(--color-gray-1000)',
+      referenceLineValue: 0,
+      referenceLineColor: 'var(--color-gray-600)',
+    });
+    expect(findCustomPropertyColors(getOption())).toEqual([]);
+  });
+
   describe('constructor', () => {
     it('initializes chart with default fixed height', () => {
       makeChart();
@@ -120,13 +133,17 @@ describe('CandlestickChart', () => {
 
   describe('setOptions -- no items', () => {
     it('calls setNoDataOption with textOnly by default', () => {
-      makeChart({ items: [] });
-      expect(setNoDataOption).toHaveBeenCalledWith(mockChart, 'textOnly');
+      const chart = makeChart({ items: [] });
+      expect(setNoDataOption).toHaveBeenCalledWith(mockChart, 'textOnly', chart.colorResolver);
     });
 
     it('calls setNoDataOption with custom noDataStyle', () => {
-      makeChart({ items: [], noDataStyle: 'grayBackground' });
-      expect(setNoDataOption).toHaveBeenCalledWith(mockChart, 'grayBackground');
+      const chart = makeChart({ items: [], noDataStyle: 'grayBackground' });
+      expect(setNoDataOption).toHaveBeenCalledWith(
+        mockChart,
+        'grayBackground',
+        chart.colorResolver,
+      );
     });
 
     it('does not call chart.setOption', () => {

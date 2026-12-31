@@ -58,6 +58,41 @@ export function mockDocumentFonts(): void {
   }));
 }
 
+/**
+ * The explorers color tokens that charts read from the page, with their explorers values. jsdom
+ * loads no stylesheets, so without these each chart reports its tokens as missing.
+ */
+export const MOCK_CHART_COLOR_TOKENS: Readonly<Record<string, string>> = {
+  '--color-gray-1000': '#22252a',
+  '--color-gray-700': '#878e95',
+  '--color-gray-600': '#aeb5bc',
+  '--color-gray-500': '#d0d4d9',
+  '--color-gray-200': '#f1f3f5',
+  '--color-gray-100': '#fbfbfc',
+  '--color-text': '#353a3f',
+  '--color-text-secondary': '#4a5056',
+  '--color-tooltip': '#63676c',
+  '--color-white': '#fff',
+};
+
+export function mockChartColorTokens(): void {
+  // A spec that sets `@jest-environment node` has no document to set the tokens on.
+  if (typeof document === 'undefined') return;
+  const rootStyle = () => document.documentElement.style;
+
+  beforeEach(() => {
+    Object.entries(MOCK_CHART_COLOR_TOKENS).forEach(([property, value]) =>
+      rootStyle().setProperty(property, value),
+    );
+  });
+
+  afterEach(() => {
+    Object.keys(MOCK_CHART_COLOR_TOKENS).forEach((property) =>
+      rootStyle().removeProperty(property),
+    );
+  });
+}
+
 function mockPrototypeProperty(
   prototype: object,
   property: string,

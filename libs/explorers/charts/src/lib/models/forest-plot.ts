@@ -12,6 +12,8 @@ export type ForestPlotItem = {
 
 export type RowHoverHighlightStyle = {
   backgroundColor: string;
+  /** From 0 to 1. Draws the band see-through, for a backgroundColor that names an opaque token. */
+  backgroundOpacity?: number;
   /** Band thickness in pixels. Centered on the row tick; keep it smaller than the row pitch so adjacent rows don't overlap. */
   thickness: number;
 };

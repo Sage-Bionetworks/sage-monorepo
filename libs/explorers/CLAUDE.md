@@ -50,6 +50,11 @@ Tests use `@testing-library/angular`. The `testing` lib provides:
 - `explorers-charts` — framework-agnostic eCharts logic: chart classes (`BoxplotChart`, `LegendChart`), themes, models, and utilities
 - `explorers-charts-angular` — Angular directives wrapping the chart classes (`BoxplotDirective`, `LegendDirective`); has its own Storybook (port 4400)
 
+Chart colors name the explorers color tokens as `'var(--color-…)'` strings, the same as a stylesheet. ECharts draws on a canvas, which can't read custom properties, so each chart class resolves them through its `ChartColorResolver` before ECharts sees them. A token with no value is left unset and reported to Sentry by the directive.
+
+- Shared chart defaults in `explorers-charts` may only name tokens that every explorers app gives the same value. A color an app overrides goes in that app's chart props.
+- A spec that checks a resolved color reads its expected value from `MOCK_CHART_COLOR_TOKENS` (`@sagebionetworks/explorers/testing/jsdom`). The test setup of a lib that renders these charts calls `mockChartColorTokens()`.
+
 ## Dependency Layers
 
 Libraries depend only downward:

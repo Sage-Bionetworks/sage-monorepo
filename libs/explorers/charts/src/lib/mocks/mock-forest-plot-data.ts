@@ -23,6 +23,7 @@ export const forestPlotItemsColoredByLine: ForestPlotItem[] = [
 ];
 
 export const forestPlotRowHoverHighlightStyle: RowHoverHighlightStyle = {
-  backgroundColor: 'rgba(158, 158, 158, 0.15)',
+  backgroundColor: 'var(--color-gray-700)',
+  backgroundOpacity: 0.15,
   thickness: 13,
 };

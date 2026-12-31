@@ -4,7 +4,7 @@ import { DARK_TOOLTIP, DEFAULT_COLOR, DEFAULT_POINT_SIZE } from '../constants';
 import { CandlestickProps } from '../models';
 import { AXIS_STYLE, CI_LINE_WIDTH, GRID_TOP, TEXT_STYLE } from '../point-plot-defaults';
 import { GridCoordSys } from '../types';
-import { disposeChart, initChart, setNoDataOption } from '../utils';
+import { ChartColorResolver, disposeChart, initChart, setNoDataOption } from '../utils';
 
 const REFERENCE_LINE_STYLE = { lineWidth: 1, fill: 'none' };
 
@@ -127,6 +127,7 @@ function dotSeries(props: CandlestickProps): ScatterSeriesOption {
 
 export class CandlestickChart {
   chart: ECharts | undefined;
+  readonly colorResolver = new ChartColorResolver();
   private resizeObserver: ResizeObserver | undefined;
 
   constructor(chartDom: HTMLDivElement | HTMLCanvasElement, props: CandlestickProps) {
@@ -143,9 +144,10 @@ export class CandlestickChart {
 
   setOptions(props: CandlestickProps) {
     if (!this.chart) return;
+    props = this.colorResolver.resolveAll(props);
 
     if (!props.items.length) {
-      setNoDataOption(this.chart, props.noDataStyle ?? 'textOnly');
+      setNoDataOption(this.chart, props.noDataStyle ?? 'textOnly', this.colorResolver);
       return;
     }
 
@@ -218,6 +220,6 @@ export class CandlestickChart {
     };
 
     // notMerge must be set to true to override any existing options set on the chart
-    this.chart.setOption(option, true);
+    this.chart.setOption(this.colorResolver.resolveAll(option), true);
   }
 }

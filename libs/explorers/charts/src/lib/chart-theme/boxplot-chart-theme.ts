@@ -1,7 +1,9 @@
 import type { SeriesOption } from 'echarts';
 import {
+  BOXPLOT_BOX_BORDER_COLOR,
   DARK_TOOLTIP,
   GRAY_BACKGROUND_COLOR,
+  GRAY_BACKGROUND_OPACITY,
   LIGHT_TOOLTIP,
   Y_AXIS_TICK_LABELS_MAX_WIDTH,
 } from '../constants';
@@ -12,7 +14,7 @@ import { grayGridBaseChartTheme, minimalBaseChartTheme } from './base-theme';
 export const minimalBoxplotChartTheme: BoxplotChartTheme = {
   ...minimalBaseChartTheme,
   boxplotItemStyle: {
-    borderColor: '#bcc0ca',
+    borderColor: BOXPLOT_BOX_BORDER_COLOR,
     borderWidth: 2,
     color: 'transparent',
   },
@@ -49,7 +51,7 @@ export const grayGridBoxplotChartTheme: BoxplotChartTheme = {
   ...grayGridBaseChartTheme,
   getBoxplotMarkArea: (xAxisCategories: string[]) => {
     const markArea: SeriesOption['markArea'] = {
-      itemStyle: { color: GRAY_BACKGROUND_COLOR },
+      itemStyle: { color: GRAY_BACKGROUND_COLOR, opacity: GRAY_BACKGROUND_OPACITY },
       data: xAxisCategories.map((_, idx) => {
         const spacing = 0.4;
         const pcIndex = idx + 1;
