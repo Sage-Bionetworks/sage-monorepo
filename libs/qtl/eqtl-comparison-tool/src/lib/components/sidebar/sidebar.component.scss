@@ -51,6 +51,20 @@
   margin-top: 40px;
 }
 
+// With the tab panel's bottom padding, this leaves Figma's 24px between the forest plot and the button
+.sidebar-actions {
+  padding: 8px var(--panel-padding-x) var(--panel-padding-y);
+}
+
+// Figma's secondary button has 16px text, and its label and icon fill most of the button's width
+.sidebar-download-button {
+  --p-button-sm-font-size: 16px;
+  --p-button-sm-padding-x: 12px;
+  --base-download-dom-image-action-button-icon-color: var(--color-gray-600);
+
+  display: block;
+}
+
 .sidebar-no-data {
   margin: 0;
   color: var(--color-text-secondary);

@@ -1,5 +1,6 @@
 import { Component, ElementRef, ViewChild } from '@angular/core';
-import { Meta, StoryObj } from '@storybook/angular';
+import { applicationConfig, Meta, StoryObj } from '@storybook/angular';
+import { MessageService } from 'primeng/api';
 import { DownloadDomImagesZipComponent } from './download-dom-images-zip.component';
 
 @Component({
@@ -40,6 +41,7 @@ class StorybookDownloadDomImagesZipWrapper {
 const meta: Meta<StorybookDownloadDomImagesZipWrapper> = {
   title: 'UI/DownloadDomImagesZipComponent',
   component: StorybookDownloadDomImagesZipWrapper,
+  decorators: [applicationConfig({ providers: [MessageService] })],
 };
 export default meta;
 type Story = StoryObj<StorybookDownloadDomImagesZipWrapper>;

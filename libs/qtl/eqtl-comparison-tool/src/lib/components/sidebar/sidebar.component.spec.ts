@@ -9,11 +9,14 @@ import {
   SourceLogger,
 } from '@sagebionetworks/explorers/services';
 import { provideLoadingIconColors } from '@sagebionetworks/explorers/testing';
+import { FILE_TYPE_PNG } from '@sagebionetworks/explorers/ui';
+import { captureDomToBlob, PNG_MIME_TYPE } from '@sagebionetworks/explorers/util';
 import { Eqtl, EqtlPhenotype, EqtlPhenotypeService } from '@sagebionetworks/qtl/api-client';
 import { eqtlMock, eqtlPhenotypeMock } from '@sagebionetworks/qtl/testing';
 import { formatGenomicLocation, resolveCellSubclass } from '@sagebionetworks/qtl/util';
-import { render, screen, within } from '@testing-library/angular';
+import { render, screen, waitFor, within } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
+import { saveAs } from 'file-saver';
 import { MessageService } from 'primeng/api';
 import { NEVER, Observable, of, Subject, throwError } from 'rxjs';
 import { EqtlComparisonToolService } from '../../services/eqtl-comparison-tool.service';
@@ -25,10 +28,19 @@ import { LEGEND_CELL_CLASSES_TITLE } from '../legend/legend.constants';
 import {
   EQTL_PHENOTYPE_ERROR_MESSAGE,
   SIDEBAR_CHICLET_LIST_ARIA_LABEL,
+  SIDEBAR_DOWNLOAD_BUTTON_LABEL,
+  SIDEBAR_IMAGE_CAPTURE_OPTIONS,
   SIDEBAR_NO_DATA_MESSAGE,
   SIDEBAR_TABS,
   SidebarComponent,
 } from './sidebar.component';
+
+jest.mock('file-saver', () => ({ saveAs: jest.fn() }));
+
+jest.mock('@sagebionetworks/explorers/util', () => ({
+  ...jest.requireActual('@sagebionetworks/explorers/util'),
+  captureDomToBlob: jest.fn(),
+}));
 
 const [impactTabLabel, legendTabLabel] = SIDEBAR_TABS.map((tab) => tab.label);
 
@@ -56,6 +68,9 @@ const astrocytePlotLoadingLabels = [
   impactPlotLoadingLabel(`${IMPACT_BOXPLOT_TITLE_PREFIX} (${astrocyteSubclass.name})`),
   impactPlotLoadingLabel(IMPACT_FOREST_PLOT_TITLE),
 ];
+
+const astrocyteImageFilename = `${eqtlMock.variant}_${eqtlMock.gene_symbol}_${eqtlMock.cell_subclass_short}${FILE_TYPE_PNG}`;
+const microgliaImageFilename = `${microgliaEqtl.variant}_${microgliaEqtl.gene_symbol}_${microgliaEqtl.cell_subclass_short}${FILE_TYPE_PNG}`;
 
 const PHENOTYPE_REQUEST_URL = 'https://xqtlexplorer.adknowledgeportal.org/api/v1/eqtl-phenotype';
 
@@ -100,6 +115,10 @@ async function setup({
   };
   await loadRows(rows);
   return { component, comparisonToolService, mockEqtlPhenotypeService, loadRows, selectRow };
+}
+
+function queryDownloadButton(): HTMLElement | null {
+  return screen.queryByRole('button', { name: SIDEBAR_DOWNLOAD_BUTTON_LABEL });
 }
 
 function queryImpactPlots() {
@@ -262,6 +281,87 @@ describe('SidebarComponent', () => {
     expect(queryImpactPlots().boxplot).toBeVisible();
     expect(queryImpactPlots().forestPlot).toBeVisible();
     expect(getPlotLoadingStatusNames()).toEqual([]);
+  });
+
+  describe('download button', () => {
+    const sidebarImage = new Blob(['sidebar'], { type: PNG_MIME_TYPE });
+
+    beforeEach(() => {
+      jest.clearAllMocks();
+      jest.mocked(captureDomToBlob).mockResolvedValue(sidebarImage);
+    });
+
+    it('is enabled once the plots load', async () => {
+      await setup();
+      expect(queryDownloadButton()).toBeEnabled();
+    });
+
+    it('is disabled while the plots load', async () => {
+      await setup({ phenotypeResponse: NEVER });
+      expect(queryDownloadButton()).toBeDisabled();
+    });
+
+    it('is disabled when the selected row has no plot data (404)', async () => {
+      jest.spyOn(SourceLogger.prototype, 'error').mockImplementation();
+      await setup({
+        phenotypeResponse: throwError(() => buildPhenotypeRequestError(HttpStatusCode.NotFound)),
+      });
+      expect(queryDownloadButton()).toBeDisabled();
+    });
+
+    it('stays enabled when only the forest plot has data', async () => {
+      await setup({ phenotypeResponse: of({ ...eqtlPhenotypeMock, expression_summaries: [] }) });
+      expect(queryDownloadButton()).toBeEnabled();
+    });
+
+    it('is hidden when no row is selected', async () => {
+      await setup({ rows: [] });
+      expect(queryDownloadButton()).toBeNull();
+    });
+
+    it('is hidden on the Legend tab', async () => {
+      const user = userEvent.setup();
+      await setup();
+
+      await user.click(screen.getByRole('tab', { name: legendTabLabel }));
+
+      expect(queryDownloadButton()).toBeNull();
+    });
+
+    it('saves one 4x PNG image of the sidebar content, named for the variant, gene and cell subclass', async () => {
+      const user = userEvent.setup();
+      await setup();
+
+      await user.click(screen.getByRole('button', { name: SIDEBAR_DOWNLOAD_BUTTON_LABEL }));
+
+      await waitFor(() =>
+        expect(saveAs).toHaveBeenCalledWith(sidebarImage, astrocyteImageFilename),
+      );
+      expect(screen.queryByRole('radio')).toBeNull();
+      const [capturedContent, mimeType, captureOptions] =
+        jest.mocked(captureDomToBlob).mock.calls[0];
+      expect(mimeType).toBe(PNG_MIME_TYPE);
+      expect(captureOptions).toEqual(expect.objectContaining(SIDEBAR_IMAGE_CAPTURE_OPTIONS));
+      const { boxplot, forestPlot } = queryImpactPlots();
+      expect(capturedContent).toContainElement(
+        screen.getByRole('list', { name: SIDEBAR_CHICLET_LIST_ARIA_LABEL }),
+      );
+      expect(capturedContent).toContainElement(boxplot);
+      expect(capturedContent).toContainElement(forestPlot);
+      expect(capturedContent).not.toContainElement(queryDownloadButton());
+    });
+
+    it('names the image for the newly selected row on a row switch', async () => {
+      const user = userEvent.setup();
+      const { selectRow } = await setup({ rows: [eqtlMock, microgliaEqtl] });
+      await selectRow(microgliaEqtl.composite_id);
+
+      await user.click(screen.getByRole('button', { name: SIDEBAR_DOWNLOAD_BUTTON_LABEL }));
+
+      await waitFor(() =>
+        expect(saveAs).toHaveBeenCalledWith(sidebarImage, microgliaImageFilename),
+      );
+    });
   });
 
   it('renders the Impact and Legend tab headers', async () => {

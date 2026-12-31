@@ -3,7 +3,11 @@ import { saveAs } from 'file-saver';
 import JSZip from 'jszip';
 import { BaseDownloadDomImageComponent } from '../base-download-dom-image/base-download-dom-image.component';
 import { captureDomToBlob, csvDataToString, CSV_MIME_TYPE } from '@sagebionetworks/explorers/util';
-import { FILE_TYPE_CSV } from '../base-download-dom-image/file-types';
+import {
+  FILE_TYPE_CSV,
+  IMAGE_FILE_TYPE_MIME_TYPES,
+  isImageFileType,
+} from '../base-download-dom-image/file-types';
 
 type DomFile = {
   filename: string;
@@ -36,19 +40,27 @@ export class DownloadDomImagesZipComponent {
   hasImageDownload = input<boolean>(true);
 
   performDownload = async (fileType: string): Promise<void> => {
+    // the targets are live, so an input change mid-download would mix two sets of plots
+    const filename = this.filename();
+    const domFiles = this.domFiles();
+    const csvFiles = this.csvFiles();
     const files: DownloadFile[] = [];
 
     if (fileType === FILE_TYPE_CSV) {
-      for (const csvFile of this.csvFiles()) {
+      for (const csvFile of csvFiles) {
         files.push({
           name: csvFile.filename + fileType,
           content: csvDataToString(csvFile.data),
         });
       }
-    } else {
+    } else if (isImageFileType(fileType)) {
+      const mimeType = IMAGE_FILE_TYPE_MIME_TYPES[fileType];
       const paddingPx = this.downloadImagePaddingPx() ?? 0;
-      for (const domFile of this.domFiles()) {
-        const blob = await captureDomToBlob(domFile.target, paddingPx);
+      for (const domFile of domFiles) {
+        const blob = await captureDomToBlob(domFile.target, mimeType, { paddingPx });
+        if (this.filename() !== filename || this.domFiles() !== domFiles) {
+          throw new Error(`The plots changed while the download was being prepared: ${filename}`);
+        }
         if (!blob) {
           // fail the whole download rather than hand over a zip with a plot silently missing
           throw new Error(`Failed to capture a plot image for download: ${domFile.filename}`);
@@ -77,6 +89,6 @@ export class DownloadDomImagesZipComponent {
     }
 
     const zipBlob = await zip.generateAsync({ type: 'blob' });
-    saveAs(zipBlob, this.filename() + '.zip');
+    saveAs(zipBlob, filename + '.zip');
   };
 }

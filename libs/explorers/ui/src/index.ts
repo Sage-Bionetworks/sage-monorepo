@@ -1,4 +1,5 @@
 export * from './lib/components/base-download-dom-image/base-download-dom-image.component';
+export * from './lib/components/base-download-dom-image/file-types';
 export * from './lib/components/chiclet-card/chiclet-card.component';
 export * from './lib/components/chiclet/chiclet.component';
 export * from './lib/components/copy-link-button/copy-link-button.component';
